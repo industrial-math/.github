@@ -97,7 +97,7 @@ The A axis counts only review that is **independent of the session that wrote th
 
 **Reviews are committed (A2–A3).** The review goes into a dedicated review folder as a Markdown file. If not noted otherwise in the repository, the folder is `reviews` and the file is named `commit#.md` or `pull#.md`, with the respective commit or pull request number. The review folder is excluded from the AI declaration.
 
-- **A2: exactly one Markdown file,** with only the results. In this organisation it follows the [report template](https://github.com/industrial-mathematics-group/aisignoff/blob/main/examples/review-report.md).
+- **A2: exactly one Markdown file,** with only the results. In this organisation it follows the [report template](https://github.com/industrial-math/aisignoff/blob/main/examples/review-report.md).
 - **A3: the same report, plus the evidence:** new tests go into the test suite; other files (scripts, derivations, benchmark results) go into a folder with the report's name next to it.
 - **A1** needs no report, but gives its findings like A2 and A3 (below): what a context-free check by the model that wrote the change finds is the reference for what a different model finds at A2 and A3.
 
@@ -143,16 +143,16 @@ The **AI declaration** section of the PR template asks a few questions. Tick wha
 
 Keep the questions as they are in the template: the check reads only boxes outside comments and code blocks, and fails if a level is missing. The only line to fill in is `AI-Review-Findings:`, for A1, A2 and A3; leftover `AI-Generation:`-style lines from the previous template next to ticked boxes are an error.
 
-The check is [aisignoff](https://github.com/industrial-mathematics-group/aisignoff) (`aisignoff lint --declare-from`), which reads the description exactly as the merge commit will carry it. In repositories with a `SIGNOFF.toml` it also checks every file (and with `[history]` every line) of the merged result, applies the repository's `[policy]` from `main`, and doesn't let a PR change `[policy]`, `version`, `exclude` or `[history]`: maintainers commit such changes to `main` directly.
+The check is [aisignoff](https://github.com/industrial-math/aisignoff) (`aisignoff lint --declare-from`), which reads the description exactly as the merge commit will carry it. In repositories with a `SIGNOFF.toml` it also checks every file (and with `[history]` every line) of the merged result, applies the repository's `[policy]` from `main`, and doesn't let a PR change `[policy]`, `version`, `exclude` or `[history]`: maintainers commit such changes to `main` directly.
 
 The check runs on every PR into `main`, adds the labels `ai:G*`, `human:H*` and `ai-review:A*`, and shows the derived declaration in its job summary, in the same keys as `SIGNOFF.toml`. Our repositories merge PRs with a merge commit whose message is the **PR title and description**, so the ticked questions become part of the history on `main` and travel with the code into mirrors, forks and archived releases. Each repository can show badges summarising its declared history.
 
 ### Declaring files: SIGNOFF.toml
 
-The PR declaration describes each *change*. Repositories that also contain results, data, notebooks or papers, or that are published in a single commit, declare the *files* instead. They use [aisignoff](https://github.com/industrial-mathematics-group/aisignoff) and a path-based `SIGNOFF.toml`, which works like `REUSE.toml`:
+The PR declaration describes each *change*. Repositories that also contain results, data, notebooks or papers, or that are published in a single commit, declare the *files* instead. They use [aisignoff](https://github.com/industrial-math/aisignoff) and a path-based `SIGNOFF.toml`, which works like `REUSE.toml`:
 
 ```bash
-pipx install "git+https://github.com/industrial-mathematics-group/aisignoff"
+pipx install "git+https://github.com/industrial-math/aisignoff"
 aisignoff init -g G0 -H H2 -a A0 --reviewed-by "Jane Doe"            # default for everything
 aisignoff annotate results/ -g G2 -H H1 -a A1 \
     --assisted-by "Claude Opus 5.5 (Anthropic)" \
@@ -162,7 +162,7 @@ aisignoff annotate results/ -g G2 -H H1 -a A1 \
 aisignoff lint                                                        # every file declared?
 ```
 
-The same levels, rules and policy apply. aisignoff reads declarations only from `SIGNOFF.toml` and from git, never from the content of a file: a declaration in a header comment (the inline tags up to 1.0.0rc6) no longer counts, see [Upgrading](https://industrial-mathematics-group.github.io/aisignoff/migrating/).
+The same levels, rules and policy apply. aisignoff reads declarations only from `SIGNOFF.toml` and from git, never from the content of a file: a declaration in a header comment (the inline tags up to 1.0.0rc6) no longer counts, see [Upgrading](https://industrial-math.github.io/aisignoff/migrating/).
 
 Prefer not to use the command line? In repositories with the IMGAgent App, the issue form **Signoff: declare or attest files** opens the pull request for you, without AI; or write `@IMGAgent signoff` in an issue and say in your own words what to record. You review and merge the pull request.
 
@@ -177,7 +177,7 @@ If a repository has a `SIGNOFF.toml`, **update it in the same PR** whenever your
 | A2 (new session) | A1, or A2 if the reviewer was a different, capable model and its report is committed |
 | A3 (different model, extensive) | A3 if it produced new evidence, else A2 |
 
-aisignoff keeps reading a `SIGNOFF.toml` of version 3, and the pull requests of its repository, on that scale and shows today's levels, until the repository is converted with [`convert-to-version-4.py`](https://github.com/industrial-mathematics-group/aisignoff/blob/main/examples/convert-to-version-4.py) ([Upgrading](https://industrial-mathematics-group.github.io/aisignoff/migrating/)).
+aisignoff keeps reading a `SIGNOFF.toml` of version 3, and the pull requests of its repository, on that scale and shows today's levels, until the repository is converted with [`convert-to-version-4.py`](https://github.com/industrial-math/aisignoff/blob/main/examples/convert-to-version-4.py) ([Upgrading](https://industrial-math.github.io/aisignoff/migrating/)).
 
 The version before that had the AI review levels A-, A0–A3; the scale moved up by one (to the previous scale above):
 

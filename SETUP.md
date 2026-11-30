@@ -1,6 +1,6 @@
 # Maintainer setup
 
-This repository (`industrial-mathematics-group/.github`) holds everything that applies to the whole organisation.
+This repository (`industrial-math/.github`) holds everything that applies to the whole organisation.
 
 | Path | Purpose |
 |---|---|
@@ -43,10 +43,10 @@ This repository must be **public** for the defaults and the reusable workflows t
 4. **Badges in the README** (replace `<Package>`):
 
 ```markdown
-[![AI policy](https://img.shields.io/badge/AI_policy-declared-9558B2.svg)](https://github.com/industrial-mathematics-group/.github/blob/main/.github/CONTRIBUTING.md#ai-assisted-contributions)
-[![AI generation](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-mathematics-group/<Package>.jl/badges/ai-generation.json)](https://github.com/industrial-mathematics-group/.github/blob/main/.github/CONTRIBUTING.md#g-generation)
-[![Human review](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-mathematics-group/<Package>.jl/badges/ai-human-review.json)](https://github.com/industrial-mathematics-group/.github/blob/main/.github/CONTRIBUTING.md#h-human-review)
-[![AI review](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-mathematics-group/<Package>.jl/badges/ai-review.json)](https://github.com/industrial-mathematics-group/.github/blob/main/.github/CONTRIBUTING.md#a-ai-review)
+[![AI policy](https://img.shields.io/badge/AI_policy-declared-9558B2.svg)](https://github.com/industrial-math/.github/blob/main/.github/CONTRIBUTING.md#ai-assisted-contributions)
+[![AI generation](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<Package>.jl/badges/ai-generation.json)](https://github.com/industrial-math/.github/blob/main/.github/CONTRIBUTING.md#g-generation)
+[![Human review](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<Package>.jl/badges/ai-human-review.json)](https://github.com/industrial-math/.github/blob/main/.github/CONTRIBUTING.md#h-human-review)
+[![AI review](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<Package>.jl/badges/ai-review.json)](https://github.com/industrial-math/.github/blob/main/.github/CONTRIBUTING.md#a-ai-review)
 ```
 
 The three dynamic badges show "no declarations yet" until the first declared PR is merged. Run the *Signoff-Badges* workflow once by hand (*Actions → Signoff-Badges → Run workflow*) to create the `badges` branch.
@@ -78,14 +78,14 @@ the input `aisignoff-version`): one parser and one set of rules for the PR templ
 
 For repositories with results, data or papers, or with casual single-commit uploads:
 
-1. **Once for the organisation:** every workflow installs aisignoff from PyPI through `actions/setup-aisignoff`, at the **organisation's version**, `ORG_VERSION` in [`actions/setup-aisignoff/action.yml`](actions/setup-aisignoff/action.yml). Raise it there to update every repository at once (PR-signoff, File-signoff, Signoff-Badges and the report in the docs alike), after checking the aisignoff changelog for **Breaking** changes; a repository can set the input `aisignoff-version` itself to differ. aisignoff is back on 0.x versions: the order of releases is 0.14, 1.0.0rc1 to 1.0.0rc10, 0.15.0, so 0.15.0 has everything the release candidates had, and "1.0.0rcN or later" in these docs includes 0.15.0 ([Versions](https://industrial-mathematics-group.github.io/aisignoff/compatibility/#versions)). Pin an exact version; a range such as `>=1.0.0rc6` doesn't include 0.15.0. The action also keeps aisignoff's [blame cache](https://industrial-mathematics-group.github.io/aisignoff/cache/) between runs, so that a run only blames the commits since the last one on the default branch.
+1. **Once for the organisation:** every workflow installs aisignoff from PyPI through `actions/setup-aisignoff`, at the **organisation's version**, `ORG_VERSION` in [`actions/setup-aisignoff/action.yml`](actions/setup-aisignoff/action.yml). Raise it there to update every repository at once (PR-signoff, File-signoff, Signoff-Badges and the report in the docs alike), after checking the aisignoff changelog for **Breaking** changes; a repository can set the input `aisignoff-version` itself to differ. aisignoff is back on 0.x versions: the order of releases is 0.14, 1.0.0rc1 to 1.0.0rc10, 0.15.0, so 0.15.0 has everything the release candidates had, and "1.0.0rcN or later" in these docs includes 0.15.0 ([Versions](https://industrial-math.github.io/aisignoff/compatibility/#versions)). Pin an exact version; a range such as `>=1.0.0rc6` doesn't include 0.15.0. The action also keeps aisignoff's [blame cache](https://industrial-math.github.io/aisignoff/cache/) between runs, so that a run only blames the commits since the last one on the default branch.
 2. **Per repository:** add the **File-signoff** workflow (*Actions → New workflow*), and `SIGNOFF.toml`: write `@IMGAgent signoff` in an issue to have it set up, or run `aisignoff init …` and `aisignoff annotate …` yourself. It runs `aisignoff lint` on every push, PR and merge queue run, and on pushes to `main` it publishes the badges:
 
 ```markdown
-[![AI generation (files)](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-mathematics-group/<repo>/badges/aisignoff-generation.json)](https://github.com/industrial-mathematics-group/aisignoff)
-[![Human review (files)](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-mathematics-group/<repo>/badges/aisignoff-human-review.json)](https://github.com/industrial-mathematics-group/aisignoff)
-[![AI review (files)](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-mathematics-group/<repo>/badges/aisignoff-ai-review.json)](https://github.com/industrial-mathematics-group/aisignoff)
-[![AI review findings (files)](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-mathematics-group/<repo>/badges/aisignoff-findings.json)](https://github.com/industrial-mathematics-group/aisignoff)
+[![AI generation (files)](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<repo>/badges/aisignoff-generation.json)](https://github.com/industrial-math/aisignoff)
+[![Human review (files)](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<repo>/badges/aisignoff-human-review.json)](https://github.com/industrial-math/aisignoff)
+[![AI review (files)](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<repo>/badges/aisignoff-ai-review.json)](https://github.com/industrial-math/aisignoff)
+[![AI review findings (files)](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<repo>/badges/aisignoff-findings.json)](https://github.com/industrial-math/aisignoff)
 ```
 
    The findings badge (aisignoff 1.0.0rc9 or later) shows what the last independent AI review of each file found
@@ -95,7 +95,7 @@ For repositories with results, data or papers, or with casual single-commit uplo
 
    **The report as a website.** *File-signoff* uploads the interactive folder report as the artifact
    `aisignoff-report` on every run. As a website, the report belongs in the repository's documentation:
-   *Zensical docs* adds it at `https://industrial-mathematics-group.github.io/<repo>/signoff/` by itself
+   *Zensical docs* adds it at `https://industrial-math.github.io/<repo>/signoff/` by itself
    ([below](#documentation-sites-zensical)), and a Julia package writes it into its Documenter docs
    ([below](#julia-packages-documenter)). A repository without documentation gets a site with
    `@IMGAgent docs make`. The report shows the text of every file, like a public repository.
@@ -135,7 +135,7 @@ and publish it with the reusable workflow *Zensical docs*:
    **GitHub Actions**.
 2. Pull requests that touch `docs/` or `zensical.toml` build the site, so a broken page or config fails before the
    merge (require the check **`docs / build`** on `main` if you like). Pushes to `main` and manual runs build and
-   deploy it to `https://industrial-mathematics-group.github.io/<repo>/`; set that as `site_url`.
+   deploy it to `https://industrial-math.github.io/<repo>/`; set that as `site_url`.
 3. **The signoff report:** in a repository with `SIGNOFF.toml`, the build adds aisignoff's folder report at
    `<site>/signoff/` (input `signoff-report-path`; `signoff-report: false` leaves it out). Link it from the
    navigation of `zensical.toml` if you like. On a pull request the report marks the lines it changes, and the
@@ -151,7 +151,7 @@ The report is a page of the Documenter docs. In the docs job of `CI.yml`, check 
 before `make.jl`:
 
 ```yaml
-- uses: industrial-mathematics-group/.github/actions/setup-aisignoff@main   # the organisation's version
+- uses: industrial-math/.github/actions/setup-aisignoff@main   # the organisation's version
   with:
     cache: restore
 - name: AI signoff report
@@ -203,7 +203,7 @@ label **`private-runner`**, because that is the only kind of repository it is fo
 ```yaml
 jobs:
   file-signoff:
-    uses: industrial-mathematics-group/.github/.github/workflows/file-signoff.yml@main
+    uses: industrial-math/.github/.github/workflows/file-signoff.yml@main
     with:
       runs-on: private-runner                         # one label
       # runs-on: '["self-hosted", "linux"]'           # several labels, all of which the runner must have
@@ -216,7 +216,7 @@ repository's checks (or, as an organisation variable for selected repositories, 
 touching the workflows. The check names don't change.
 
 **The runner** is set up in
-[industrial-mathematics-group/private-runner](https://github.com/industrial-mathematics-group/private-runner)
+[industrial-math/private-runner](https://github.com/industrial-math/private-runner)
 (a container for Podman quadlets or Docker Compose). It registers with the label `private-runner` only (no
 `self-hosted` default label), so that no other job lands on it. What the jobs need from a runner:
 
@@ -262,7 +262,7 @@ The PR template no longer ends in trailer lines (`AI-Generation:`, `Reviewed-by:
 
 ## Repositories on older formats
 
-aisignoff reads `SIGNOFF.toml` with `version = 4`, and `version = 3` as the AI review scale before 1.0.0rc6, taken over to today's, until the repository is converted with [`convert-to-version-4.py`](https://github.com/industrial-mathematics-group/aisignoff/blob/main/examples/convert-to-version-4.py) ([Upgrading](https://industrial-mathematics-group.github.io/aisignoff/migrating/)). Until then, that repository's pull requests are read with this template on today's scale (from 1.0.0rc7 on; only a description with the boxes of the old template is read on the old scale), and from aisignoff 1.0.0rc8 on the checks for A2 and A3 (the line `AI-Review-Findings:` and the review report) apply to those boxes too. Convert each repository with a `SIGNOFF.toml` soon, moving inline tags into it first if it has any (`inline-tags-to-toml.py` before `convert-to-version-4.py`). The pull request that converts it changes `version`, which from 1.0.0rc7 on is protected like `[policy]`: commit the conversion to `main` directly, or let it through with `allow-policy-change`. A repository that still has `AIDECL.toml` (the name up to aidecl 0.3.0), version 1 (V0–V3) or version 2 (A-, A0–A3) fails *PR-signoff*, and *File-signoff* from aisignoff 1.0.0rc2 on, until it is converted, once, with the last release that does it:
+aisignoff reads `SIGNOFF.toml` with `version = 4`, and `version = 3` as the AI review scale before 1.0.0rc6, taken over to today's, until the repository is converted with [`convert-to-version-4.py`](https://github.com/industrial-math/aisignoff/blob/main/examples/convert-to-version-4.py) ([Upgrading](https://industrial-math.github.io/aisignoff/migrating/)). Until then, that repository's pull requests are read with this template on today's scale (from 1.0.0rc7 on; only a description with the boxes of the old template is read on the old scale), and from aisignoff 1.0.0rc8 on the checks for A2 and A3 (the line `AI-Review-Findings:` and the review report) apply to those boxes too. Convert each repository with a `SIGNOFF.toml` soon, moving inline tags into it first if it has any (`inline-tags-to-toml.py` before `convert-to-version-4.py`). The pull request that converts it changes `version`, which from 1.0.0rc7 on is protected like `[policy]`: commit the conversion to `main` directly, or let it through with `allow-policy-change`. A repository that still has `AIDECL.toml` (the name up to aidecl 0.3.0), version 1 (V0–V3) or version 2 (A-, A0–A3) fails *PR-signoff*, and *File-signoff* from aisignoff 1.0.0rc2 on, until it is converted, once, with the last release that does it:
 
 ```bash
 uvx aisignoff==1.0.0rc1 migrate --dry-run

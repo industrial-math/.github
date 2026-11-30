@@ -1,6 +1,6 @@
 # AI declarations for this repository: generation (G0-G3), human review (H0-H3)
 # and AI review (A0-A3).
-# Scheme: https://github.com/industrial-mathematics-group/.github/blob/main/.github/CONTRIBUTING.md#ai-assisted-contributions
+# Scheme: https://github.com/industrial-math/.github/blob/main/.github/CONTRIBUTING.md#ai-assisted-contributions
 # The LAST annotation that matches a file wins. With [history], the commits that wrote
 # a line win over it unless the matching annotation sets precedence = "override".
 version = 4

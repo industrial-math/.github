@@ -39,13 +39,13 @@ jobs:
       - uses: actions/checkout@v7  # zizmor: ignore[artipacked] the badges branch is pushed with these credentials
         with:
           fetch-depth: 0
-      - uses: industrial-mathematics-group/.github/actions/setup-aisignoff@main
+      - uses: industrial-math/.github/actions/setup-aisignoff@main
         with:
           version: ${{ inputs.aisignoff-version }}
           cache: "false"   # only reads commit messages, never blames
       - name: Count declarations
         run: aisignoff badge --commits --markdown --out "$RUNNER_TEMP/ai-badges" >> "$GITHUB_STEP_SUMMARY"
-      - uses: industrial-mathematics-group/.github/actions/publish-badges@main
+      - uses: industrial-math/.github/actions/publish-badges@main
         with:
           files: ai-generation.json ai-human-review.json ai-review.json
           source: ${{ runner.temp }}/ai-badges
