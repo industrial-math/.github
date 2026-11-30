@@ -162,7 +162,7 @@ aisignoff annotate results/ -g G2 -H H1 -a A1 \
 aisignoff lint                                                        # every file declared?
 ```
 
-The same levels, rules and policy apply. aisignoff reads declarations only from `SIGNOFF.toml` and from git, never from the content of a file: a declaration in a header comment (the inline tags up to 1.0.0rc6) no longer counts, see [Upgrading](https://industrial-math.github.io/aisignoff/migrating/).
+The same levels, rules and policy apply. aisignoff reads declarations only from `SIGNOFF.toml` and from git, never from the content of a file: a declaration in a header comment (the inline tags up to 1.0.0rc6) no longer counts, see [Upgrading](https://www.industrial-mathematics.org/aisignoff/migrating/).
 
 Prefer not to use the command line? In repositories with the IMGAgent App, the issue form **Signoff: declare or attest files** opens the pull request for you, without AI; or write `@IMGAgent signoff` in an issue and say in your own words what to record. You review and merge the pull request.
 
@@ -177,7 +177,7 @@ If a repository has a `SIGNOFF.toml`, **update it in the same PR** whenever your
 | A2 (new session) | A1, or A2 if the reviewer was a different, capable model and its report is committed |
 | A3 (different model, extensive) | A3 if it produced new evidence, else A2 |
 
-aisignoff keeps reading a `SIGNOFF.toml` of version 3, and the pull requests of its repository, on that scale and shows today's levels, until the repository is converted with [`convert-to-version-4.py`](https://github.com/industrial-math/aisignoff/blob/main/examples/convert-to-version-4.py) ([Upgrading](https://industrial-math.github.io/aisignoff/migrating/)).
+aisignoff keeps reading a `SIGNOFF.toml` of version 3, and the pull requests of its repository, on that scale and shows today's levels, until the repository is converted with [`convert-to-version-4.py`](https://github.com/industrial-math/aisignoff/blob/main/examples/convert-to-version-4.py) ([Upgrading](https://www.industrial-mathematics.org/aisignoff/migrating/)).
 
 The version before that had the AI review levels A-, A0–A3; the scale moved up by one (to the previous scale above):
 
