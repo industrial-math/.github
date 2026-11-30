@@ -88,7 +88,7 @@ jobs:
           fi
           echo "report=true" >> "$GITHUB_OUTPUT"
           echo "path=$P" >> "$GITHUB_OUTPUT"
-      - uses: industrial-mathematics-group/.github/actions/setup-aisignoff@main
+      - uses: industrial-math/.github/actions/setup-aisignoff@main
         if: steps.signoff.outputs.report == 'true'
         with:
           version: ${{ inputs.aisignoff-version }}

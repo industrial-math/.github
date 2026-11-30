@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   links:
-    uses: industrial-mathematics-group/.github/.github/workflows/links.yml@main
+    uses: industrial-math/.github/.github/workflows/links.yml@main
     # with:
     #   paths: "'./docs/**/*.md' README.md"   # which files (lychee globs)
     #   args: "--exclude doi.org"             # sites that refuse automated requests

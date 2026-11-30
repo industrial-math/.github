@@ -77,7 +77,7 @@ jobs:
           allow-unsafe-pr-checkout: true  # zizmor: ignore[unsafe-checkout]
 
       # Only restores the blame cache: a run on a pull request never writes one.
-      - uses: industrial-mathematics-group/.github/actions/setup-aisignoff@main
+      - uses: industrial-math/.github/actions/setup-aisignoff@main
         with:
           version: ${{ inputs.aisignoff-version }}
           cache: restore

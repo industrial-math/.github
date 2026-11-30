@@ -5,7 +5,7 @@ rules:
     config:
       policies:
         "actions/*": ref-pin
-        "industrial-mathematics-group/*": any
+        "industrial-math/*": any
         "*": hash-pin
   # "./.github/workflows/..." is how this repository's own checks call the reusable workflows next to them
   self-repository:

@@ -9,7 +9,7 @@
 #   - uses: actions/checkout@v7
 #     with:
 #       fetch-depth: 0
-#   - uses: industrial-mathematics-group/.github/actions/setup-aisignoff@main
+#   - uses: industrial-math/.github/actions/setup-aisignoff@main
 #   - run: aisignoff report --html docs/src/assets/aisignoff.html --with-source
 name: Set up aisignoff
 description: Installs the organisation's aisignoff release (or another one) and restores its blame cache.
