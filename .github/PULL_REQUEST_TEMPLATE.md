@@ -23,13 +23,14 @@ Generation (tick exactly one: the highest level of any substantial part):
 - [ ] **G2** AI-generated: AI wrote substantial parts, a human directed the work and edited the result
 - [ ] **G3** AI-autonomous: an agent produced it largely end to end
 
-AI models that wrote parts of it (G1-G3, tick all that apply):
-- [ ] **Claude Fable** (Anthropic)
-- [ ] **Claude Opus** (Anthropic)
-- [ ] **Claude Sonnet** (Anthropic)
-- [ ] **GPT Astra** (OpenAI)
-- [ ] **GPT Sol** (OpenAI)
-- [ ] **GPT Terra** (OpenAI)
+AI models that wrote parts of it (G1-G3, tick all that apply, and write the effort it ran with after "effort="):
+<!-- The efforts the gate allows: Claude Sonnet 5 (Anthropic): low, medium, high, xhigh, max; Claude Opus 5 (Anthropic): low, medium, high, xhigh, max; Claude Fable 5 (Anthropic): low, medium, high, xhigh, max; GPT Terra 6 (OpenAI): low, medium, high, xhigh, max, ultra; GPT Sol 6 (OpenAI): low, medium, high, xhigh, max, ultra; GPT Astra 6 (OpenAI): low, medium, high, xhigh, max, ultra. Left empty, the model's smallest tier counts. -->
+- [ ] **Claude Sonnet 5** (Anthropic) [effort=]
+- [ ] **Claude Opus 5** (Anthropic) [effort=]
+- [ ] **Claude Fable 5** (Anthropic) [effort=]
+- [ ] **GPT Terra 6** (OpenAI) [effort=]
+- [ ] **GPT Sol 6** (OpenAI) [effort=]
+- [ ] **GPT Astra 6** (OpenAI) [effort=]
 - [ ] **Other:** 
 
 Human review (at least H0 is required; the levels build on each other: tick the highest one you did):

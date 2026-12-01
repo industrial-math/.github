@@ -1,0 +1,58 @@
+# The organisation's default gate for aisignoff (>= 0.28): the ranking of the models that may be used, and
+# the rules every repository starts from. A repository adds its own in .github/aisignoff-gate.toml (its models
+# replace these of the same name and version, its rules come after these). The gate checks pull requests only;
+# lint of what has landed never reads this file. See https://www.industrial-mathematics.org/aisignoff/gate/
+#
+# One tier per model environment (name, version, effort). The efforts are the vendors' own words; an effort
+# that isn't listed may not be used, and a model named without an effort counts at its smallest tier.
+# After a change of the ranking, write the pull request template again:
+#   aisignoff template --out .github/PULL_REQUEST_TEMPLATE.md
+version = 1
+
+# ---------------------------------------------------------------- Anthropic
+[[model]]
+name = "Claude Sonnet"
+vendor = "Anthropic"
+version = "5"
+tier = { low = 0, medium = 1, high = 1, xhigh = 1, max = 1 }
+
+[[model]]
+name = "Claude Opus"
+vendor = "Anthropic"
+version = "5"
+tier = { low = 1, medium = 2, high = 2, xhigh = 3, max = 3 }
+
+[[model]]
+name = "Claude Fable"
+vendor = "Anthropic"
+version = "5"
+tier = { low = 2, medium = 3, high = 4, xhigh = 4, max = 4 }
+
+# ---------------------------------------------------------------- OpenAI
+[[model]]
+name = "GPT Terra"
+vendor = "OpenAI"
+version = "6"
+tier = { low = 0, medium = 1, high = 1, xhigh = 1, max = 1, ultra = 1 }
+
+[[model]]
+name = "GPT Sol"
+vendor = "OpenAI"
+version = "6"
+tier = { low = 1, medium = 2, high = 2, xhigh = 3, max = 3, ultra = 3 }
+
+[[model]]
+name = "GPT Astra"
+vendor = "OpenAI"
+version = "6"
+tier = { low = 2, medium = 3, high = 4, xhigh = 4, max = 4, ultra = 4 }
+
+# ---------------------------------------------------------------- rules (for every file; repositories add their own)
+[[develop]]
+path = "**"
+min-tier = 0
+
+[[review]]
+path = "**"
+min-tier = { A1 = 0, A2 = 2, A3 = 2 }   # a review by a capable model (A2, A3) needs tier 2
+tier-diff = 0                          # and at least the tier of the model that wrote the content
