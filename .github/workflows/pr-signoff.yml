@@ -8,15 +8,14 @@
 #     A0-A3 (none: A0), the models for G1-G3, the reviewing model for A1-A3 (for A2 and A3 a model that didn't
 #     write the change)
 #   - for A1, A2 and A3: the line "AI-Review-Findings:" (none or a severity; any severity passes, reports show it as
-#     the findings level F0-F3, aisignoff 1.0.0rc10 or later); for A2 and A3 also the review report named in the box (a file
-#     the PR adds or changes, or a link; not read)
+#     the findings level F0-F3); for A2 and A3 also the review report named in the box (a file the PR adds or
+#     changes, or a link; not read)
 #   - the responsible human: the PR author, or the "Responsible person: @login" line for PRs opened by bots
-#   - the minimum levels of the [policy] in SIGNOFF.toml of the BASE branch
+#   - the gate's rules (the organisation's aisignoff/gate.toml and the repository's .github/aisignoff-gate.toml)
 #   - in repositories with SIGNOFF.toml, every file and (with [history]) every line of the merged result
-#   - that the PR doesn't change [policy], version, exclude or [history] of SIGNOFF.toml, or the entries of
-#     .git-blame-ignore-revs: such changes are committed
-#     to main directly. A repository can let PR authors with some permissions change them (input
-#     allow-policy-change); their PR is still checked under the base branch's [policy] (aisignoff 1.0.0rc4 or later)
+#   - that the PR doesn't change exclude, [history] or [review] dir of SIGNOFF.toml, or the entries of
+#     .git-blame-ignore-revs: such changes are committed to main directly. A repository can let PR authors with
+#     some permissions change them (input allow-protected-change, aisignoff 0.30 or later)
 # The declaration travels into git through the merge commit, whose message is the PR title and
 # description (see SETUP.md); the "Signoff-Badges" workflow reads it from there.
 #
@@ -32,12 +31,12 @@ on:
         description: Release of aisignoff to install from PyPI; empty (the default) is the organisation's version
         type: string
         default: ""
-      allow-policy-change:
+      allow-protected-change:
         description: >-
-          Repository permissions of PR authors who may change [policy], version, exclude or [history] of SIGNOFF.toml, or .git-blame-ignore-revs,
-          in a pull request, comma-separated (admin, maintain, write); "" (the default): nobody, such changes
-          are committed to main directly. Needs aisignoff 1.0.0rc4 or later, so that such a PR can't lower the bar for
-          itself. The permission is the PR author's, not of whoever pushed to its branch.
+          Repository permissions of PR authors who may change exclude, [history] or [review] dir of SIGNOFF.toml, or
+          .git-blame-ignore-revs, in a pull request, comma-separated (admin, maintain, write); "" (the default):
+          nobody, such changes are committed to main directly. The permission is the PR author's, not of whoever
+          pushed to its branch. Needs aisignoff 0.30 or later.
         type: string
         default: ""
       runs-on:
@@ -86,7 +85,7 @@ jobs:
         id: author
         uses: actions/github-script@v9
         env:
-          ALLOWED: ${{ inputs.allow-policy-change }}
+          ALLOWED: ${{ inputs.allow-protected-change }}
         with:
           script: |
             const allowed = (process.env.ALLOWED || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -112,7 +111,7 @@ jobs:
           # HEAD^1: the merge preview's first parent, the base branch as GitHub merged it
           args=(--declare-from "$RUNNER_TEMP/description.md" --author "$AUTHOR" --base HEAD^1)
           aisignoff report --json "${args[@]}" > "$RUNNER_TEMP/report.json" 2> "$RUNNER_TEMP/report.err" || true
-          if [ "$ALLOW" = true ]; then args+=(--allow-policy-change); fi
+          if [ "$ALLOW" = true ]; then args+=(--allow-protected-change); fi
           set +e
           aisignoff lint "${args[@]}" > "$RUNNER_TEMP/lint.txt" 2>&1
           status=$?

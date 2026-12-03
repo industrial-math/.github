@@ -22,27 +22,6 @@ on:
         description: Badge weighting, "files" or "lines"
         type: string
         default: files
-      # Deprecated, without effect; kept so that callers that still pass them don't fail to start.
-      setup:
-        description: "Deprecated: no effect (set aisignoff up with IMGAgent or 'aisignoff init')"
-        type: boolean
-        required: false
-      setup-recheck:
-        description: "Deprecated: no effect"
-        type: string
-        required: false
-      setup-history:
-        description: "Deprecated: no effect"
-        type: boolean
-        required: false
-      pages:
-        description: "Deprecated: no effect (put the report into the documentation site, see SETUP.md)"
-        type: boolean
-        required: false
-      pages-path:
-        description: "Deprecated: no effect"
-        type: string
-        required: false
       runs-on:
         description: >-
           Runner for the job: a label such as ubuntu-latest (the default) or private-runner (the
@@ -66,10 +45,6 @@ jobs:
         ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
             github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     steps:
-      - name: Deprecated inputs
-        if: inputs.pages || inputs.setup-recheck != '' || inputs.pages-path != ''
-        run: |
-          echo "::warning title=File-signoff::The inputs pages, pages-path, setup, setup-recheck and setup-history no longer do anything; remove them from the caller. The report goes into the documentation site (see SETUP.md in industrial-math/.github)."
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
