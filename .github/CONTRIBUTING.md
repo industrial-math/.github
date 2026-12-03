@@ -117,19 +117,13 @@ The template keeps two lists apart:
 
 The reviewer only reviews: it reports what it found and changes nothing in the change it reviews. Fixes are the author's. A fix for a minor or trivial finding needs no review of its own. A **major or critical finding in the change** should be fixed and the change reviewed again in a new session, with that review's report in place of the old one, before the change is merged; the check doesn't enforce this.
 
-The declaration gives the review's highest finding in this change in a line `AI-Review-Findings:` (`none`, `trivial`, `minor`, `major` or `critical`), in the PR template below the AI review boxes and in a commit message next to `AI-Review:`. The check (aisignoff 1.0.0rc10 or later) needs that line for **A1, A2 and A3**, and for A2 and A3 also the report named after `Model and report:`: a file that the PR adds or changes, or a link (an earlier review's report doesn't count). Next to A0 the line isn't read. Any severity passes: the finding is recorded, not a threshold, and the reports show it as the findings level of the lines the review covered (F0 nothing open, F1 minor, F2 major, F3 critical open; F- not reviewed since the line last changed), until a later review of those lines finds it fixed. The check never reads the report: it is a guard against mistakes, and maintainers decide whether a report is in order.
+The declaration gives the review's highest finding in this change in a line `AI-Review-Findings:` (`none`, `trivial`, `minor`, `major` or `critical`), in the PR template below the AI review boxes and in a commit message next to `AI-Review:`. The check needs that line for **A1, A2 and A3**, and for A2 and A3 also the report named after `Model and report:`: a file that the PR adds or changes, or a link (an earlier review's report doesn't count). Next to A0 the line isn't read. Any severity passes: the finding is recorded, not a threshold, and the reports show it as the findings level of the lines the review covered (F0 nothing open, F1 minor, F2 major, F3 critical open; F- not reviewed since the line last changed), until a later review of those lines finds it fixed. The check never reads the report: it is a guard against mistakes, and maintainers decide whether a report is in order.
 
 ### Minimum levels per repository
 
-A repository can require more through a `[policy]` table in its `SIGNOFF.toml`. The PR check and `aisignoff lint` both enforce it:
-
-```toml
-[policy]
-"*" = { human = "H1" }               # default for every generation level
-G3  = { human = "H2", ai = "A1" }    # stricter for autonomous agents
-```
-
-Without a policy, the minimum is H0 for everything, and no AI review is required. A minimum means the same for every generation level.
+A repository can require more through the gate: `[[review]]` rules by path, with `min-human` and `min-ai`, in its
+`.github/aisignoff-gate.toml` (on top of the organisation's default). The PR check applies them, with the rules of the
+base branch. Without such a rule, the minimum is H0 for everything, and no AI review is required.
 
 ### How to declare
 
@@ -177,27 +171,8 @@ If a repository has a `SIGNOFF.toml`, **update it in the same PR** whenever your
 | A2 (new session) | A1, or A2 if the reviewer was a different, capable model and its report is committed |
 | A3 (different model, extensive) | A3 if it produced new evidence, else A2 |
 
-aisignoff keeps reading a `SIGNOFF.toml` of version 3, and the pull requests of its repository, on that scale and shows today's levels, until the repository is converted with [`convert-to-version-4.py`](https://github.com/industrial-math/aisignoff/blob/main/examples/convert-to-version-4.py) ([Upgrading](https://www.industrial-mathematics.org/aisignoff/migrating/)).
+aisignoff reads only version 4: convert an older `SIGNOFF.toml` as [Upgrading](https://www.industrial-mathematics.org/aisignoff/migrating/) says, and correct a landed commit whose template ticked the old self-check box with a `[[commits]]` entry `AI-Review = "A0"`.
 
-The version before that had the AI review levels A-, A0–A3; the scale moved up by one (to the previous scale above):
-
-| Previous | Now |
-|---|---|
-| A- (none) | A0 |
-| A0 (self-check) | A1 (for G0: fill it in, since human-written content has no self-check) |
-| A1 (independent session) | A2 |
-| A2 (different model) | A2, or A3 if the review was extensive or benchmarked |
-| A3 (different model with benchmark) | A3 |
-
-The first version had one verification axis, V0–V3:
-
-| Old | Now |
-|---|---|
-| V0 | H2, and A0 for G0 (for G1–G3 the AI review is unknown: fill it in) |
-| V1, V2 | A2 |
-| V3 | H2 + A2 |
-
-Convert these older `SIGNOFF.toml` files (or `AIDECL.toml`) and inline tags once with `uvx aisignoff==1.0.0rc1 migrate`, the last release that does. Commits declared with the trailer lines of earlier templates stay as they are and are counted in the badges: V0–V3 trailers are converted, and `A-` counts as A0; other trailers on the previous scale are read on the current one.
 
 ### Responsibility
 
