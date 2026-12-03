@@ -62,13 +62,12 @@ the input `aisignoff-version`): one parser and one set of rules for the PR templ
   any severity passes), the review report (A2, A3) and the responsible human (the author, or
   `Responsible person: @login` for PRs opened by bots). In a repository without `SIGNOFF.toml`, that's all it checks.
 - **With `SIGNOFF.toml`:** also every file, and with `[history]` every line, of GitHub's merge preview, with the
-  `[policy]` of the base branch, so a PR can't lower the bar for itself. A PR that changes `[policy]`, `version`,
-  `exclude` or `[history]`, the entries of `.git-blame-ignore-revs` (or removes `SIGNOFF.toml`) fails, also for maintainers: they commit such changes to `main`
-  directly (with `undeclared = "error"`, give the commit message "Key: value" lines, such as `AI-Generation: G0`).
-  A repository can instead let PR authors with some permissions make them, with the input `allow-policy-change`
-  (for example `admin,maintain`; it needs aisignoff 1.0.0rc4 or later): their PR is then still checked under the base
-  branch's `[policy]`, and the job summary says that it changes the rules. The permission is the PR author's, so
-  anyone who can push to that PR's branch can add such a change.
+  gate's rules of the base branch, so a PR can't lower the bar for itself. A PR that changes `exclude`, `[history]` or
+  `[review] dir`, the entries of `.git-blame-ignore-revs` (or removes `SIGNOFF.toml`) fails, also for maintainers: they
+  commit such changes to `main` directly (with `undeclared = "error"`, give the commit message "Key: value" lines, such
+  as `AI-Generation: G0`). A repository can instead let PR authors with some permissions make them, with the input
+  `allow-protected-change` (for example `admin,maintain`; aisignoff 0.30 or later): the job summary then says that the
+  PR changes them. The permission is the PR author's, so anyone who can push to that PR's branch can add such a change.
   With this, *File-signoff* on pull requests checks the same files again; keep it for pushes, merge queues and
   badges.
 - The repository callers don't change: the check is still `pr-signoff / check`, triggered by
@@ -88,7 +87,7 @@ For repositories with results, data or papers, or with casual single-commit uplo
 [![AI review findings (files)](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<repo>/badges/aisignoff-findings.json)](https://github.com/industrial-math/aisignoff)
 ```
 
-   The findings badge (aisignoff 1.0.0rc9 or later) shows what the last independent AI review of each file found
+   The findings badge shows what the last independent AI review of each file found
    (F0–F3, or F- where no review with findings has covered it since it last changed).
 
    **Without `SIGNOFF.toml`**, *File-signoff* skips the check with a warning that says how to set it up.
@@ -239,38 +238,29 @@ group only for the private repositories that use it, and leave *Allow public rep
 
 ## Minimum levels per repository
 
-Put a `[policy]` table into the repository's `SIGNOFF.toml`. You don't need any annotations for this, just `version = 4` and the policy. Both the PR check and `aisignoff lint` enforce it:
+Minimum levels belong to the **gate**: a `[[review]]` rule by path in the repository's `.github/aisignoff-gate.toml`
+(on top of the organisation's default, `aisignoff/gate.toml` in this repository), with `min-human` and `min-ai`:
 
 ```toml
-version = 4
+version = 1
+inherit = true
 
-[policy]
-"*" = { human = "H1" }
-G3  = { human = "H2", ai = "A1" }
+[[review]]
+path = "src/**"
+min-human = "H2"
+min-ai = "A1"
 ```
 
-The PR check reads the policy from the **base branch**, so a pull request can't lower the bar for itself.
-
-## Updating from the trailer lines to the ticked declaration
-
-The PR template no longer ends in trailer lines (`AI-Generation:`, `Reviewed-by:`, ...): the check derives everything from the ticked questions.
-
-1. **Merge settings** of each repository: switch to merge commits with the message "Pull request title and description" (section 2 above). With squash merges and that message, the ticks still reach `main`, but the branch history doesn't.
-2. **Repositories with their own PR template** (`.github/pull_request_template.md`): copy the new "AI declaration" section into it. The others use this repository's template.
-3. **Open pull requests** fail the check until their description has the new "AI declaration" section and no trailer lines.
-4. **History:** commits declared with trailers keep counting in the badges; nothing needs to be rewritten.
+The PR check reads the gate's rules from the **base branch**, so a pull request can't lower the bar for itself; `lint`
+of `main` never applies them to what has landed. See "The gate" in the aisignoff documentation.
 
 ## Repositories on older formats
 
-aisignoff reads `SIGNOFF.toml` with `version = 4`, and `version = 3` as the AI review scale before 1.0.0rc6, taken over to today's, until the repository is converted with [`convert-to-version-4.py`](https://github.com/industrial-math/aisignoff/blob/main/examples/convert-to-version-4.py) ([Upgrading](https://www.industrial-mathematics.org/aisignoff/migrating/)). Until then, that repository's pull requests are read with this template on today's scale (from 1.0.0rc7 on; only a description with the boxes of the old template is read on the old scale), and from aisignoff 1.0.0rc8 on the checks for A2 and A3 (the line `AI-Review-Findings:` and the review report) apply to those boxes too. Convert each repository with a `SIGNOFF.toml` soon, moving inline tags into it first if it has any (`inline-tags-to-toml.py` before `convert-to-version-4.py`). The pull request that converts it changes `version`, which from 1.0.0rc7 on is protected like `[policy]`: commit the conversion to `main` directly, or let it through with `allow-policy-change`. A repository that still has `AIDECL.toml` (the name up to aidecl 0.3.0), version 1 (V0–V3) or version 2 (A-, A0–A3) fails *PR-signoff*, and *File-signoff* from aisignoff 1.0.0rc2 on, until it is converted, once, with the last release that does it:
-
-```bash
-uvx aisignoff==1.0.0rc1 migrate --dry-run
-uvx aisignoff==1.0.0rc1 migrate
-git add -A SIGNOFF.toml AIDECL.toml
-```
-
-Fill in the `TODO`s it leaves, run `aisignoff lint`, and switch README badges from `aidecl-*.json` to `aisignoff-*.json` (the workflow no longer writes the old names). Callers of the removed wrappers `ai-declaration.yml`, `aidecl.yml` and `ai-badge.yml` switch to **PR-signoff**, **File-signoff** and **Signoff-Badges** (required checks `pr-signoff / check` and `file-signoff / lint`); the inputs `aidecl-ref`, `aisignoff-ref` and `previous-ai-scale-until` are gone, use `aisignoff-version`. Commit trailers on `main` are never rewritten: the badges keep counting V0–V3 and `A-` trailers as before.
+aisignoff reads only `SIGNOFF.toml` with `version = 4`, without the keys of earlier releases (`[policy]`,
+`merge-method`, `[review] recheck`) and without AI reviews in it (they go into record files of the review folder).
+A repository on an older format fails *PR-signoff* and *File-signoff* until it is converted: see
+[Upgrading](https://www.industrial-mathematics.org/aisignoff/migrating/). Commit the conversion to `main` directly:
+the check of a pull request reads `SIGNOFF.toml` of `main`, which it can't load until then.
 
 ## How it fits together
 

@@ -8,11 +8,6 @@ version = 4
 # exclude = ["reviews/**", "docs/build/**"]   # files that need no declaration,
 # such as the committed AI reviews in reviews/ (CONTRIBUTING.md)
 
-# Minimum review levels (optional).
-# [policy]
-# "*" = { human = "H1" }
-# G3  = { human = "H2", ai = "A1" }
-
 # A commit or pull request that declares A1, A2 or A3 says the highest severity its review found in
 # the change, in a line "AI-Review-Findings: minor" (none, trivial, minor, major or critical).
 # Reports show it as the findings level F0-F3 of the lines the review covered.
