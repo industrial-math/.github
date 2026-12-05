@@ -171,7 +171,7 @@ If a repository has a `SIGNOFF.toml`, **update it in the same PR** whenever your
 | A2 (new session) | A1, or A2 if the reviewer was a different, capable model and its report is committed |
 | A3 (different model, extensive) | A3 if it produced new evidence, else A2 |
 
-aisignoff reads only version 4: convert an older `SIGNOFF.toml` as [Upgrading](https://www.industrial-mathematics.org/aisignoff/migrating/) says, and correct a landed commit whose template ticked the old self-check box with a `[[commits]]` entry `AI-Review = "A0"`.
+aisignoff reads only version 4: convert an older `SIGNOFF.toml` as [Upgrading](https://www.industrial-mathematics.org/aisignoff/migrating/) says. `SIGNOFF.toml` never declares an AI review (aisignoff 0.31): a landed commit keeps the AI review its message declared, until a newer review is recorded in the review folder.
 
 
 ### Responsibility
