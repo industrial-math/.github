@@ -1,0 +1,142 @@
+# Reusable workflow: CI of a Julia package, tests and Documenter docs with the AI signoff report.
+# Called from each package (see workflow-templates/julia-ci.yml).
+#   test  every Julia version of julia-versions on every runner of os: build, run the tests, upload the coverage
+#         to Codecov (with the caller's secret CODECOV_TOKEN, if it has one)
+#   docs  after the tests: the aisignoff report at docs/src/assets/aisignoff.html (the page "AI Signoff Report",
+#         docs/src/aisignoff.md; see SETUP.md, "Julia packages"), then docs/make.jl, whose deploydocs publishes
+#         the docs on pushes to main and tags
+# aisignoff is the organisation's version (actions/setup-aisignoff), unless the input aisignoff-version sets one, so
+# raising ORG_VERSION updates the report of every package. The report never fails the docs.
+name: Julia CI
+
+on:
+  workflow_call:
+    inputs:
+      julia-versions:
+        description: Julia versions to test, as JSON; "1" is the latest release
+        type: string
+        default: '["1.12", "1"]'
+      os:
+        description: Runners to test on, as JSON
+        type: string
+        default: '["ubuntu-latest"]'
+      xvfb:
+        description: Run the tests and docs/make.jl under xvfb-run, for packages that need a display (e.g. GLMakie)
+        type: boolean
+        default: false
+      coverage:
+        description: Upload the coverage of the tests to Codecov
+        type: boolean
+        default: true
+      docs:
+        description: Build (and on main and tags deploy) the Documenter docs in docs/
+        type: boolean
+        default: true
+      docs-julia-version:
+        description: Julia version for the docs
+        type: string
+        default: "1"
+      aisignoff-report:
+        description: Write the AI signoff report into the docs (docs/src/assets/aisignoff.html)
+        type: boolean
+        default: true
+      aisignoff-version:
+        description: Release of aisignoff for the report; empty (the default) is the organisation's version
+        type: string
+        default: ""
+      report-title:
+        description: Title of the report; empty (the default) is the repository's name, e.g. HyperCloud.jl
+        type: string
+        default: ""
+    secrets:
+      CODECOV_TOKEN:
+        description: Codecov upload token; without it, coverage is uploaded without a token (public repositories)
+        required: false
+
+jobs:
+  test:
+    name: Julia ${{ matrix.version }} - ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(inputs.julia-versions) }}
+        os: ${{ fromJSON(inputs.os) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Xvfb
+        if: inputs.xvfb && runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
+        with:
+          version: ${{ matrix.version }}
+      - uses: julia-actions/cache@9353db09a0f2bbbdec6f41791918c75d37391b36 # v3.5.0
+      - uses: julia-actions/julia-buildpkg@e3eb439fad4f9aba7da2667e7510e4a46ebc46e1 # v1.7.0
+      - uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1 # v1.13.0
+        with:
+          prefix: ${{ inputs.xvfb && runner.os == 'Linux' && 'xvfb-run' || '' }}
+      - uses: julia-actions/julia-processcoverage@03114f09f119417c3242a9fb6e0b722676aedf38 # v1.2.2
+        if: inputs.coverage
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        if: inputs.coverage
+        with:
+          files: lcov.info
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+
+  docs:
+    name: Documentation
+    if: inputs.docs
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write         # julia-actions/cache removes outdated caches
+      contents: write        # deploydocs pushes to gh-pages
+      statuses: write        # deploydocs sets the documentation status
+      pull-requests: read    # deploydocs' previews of pull requests
+    steps:
+      - uses: actions/checkout@v7  # zizmor: ignore[artipacked] deploydocs pushes gh-pages with these credentials
+        with:
+          fetch-depth: 0   # the whole history: SIGNOFF.toml declares lines from it ([history])
+      - name: Install Xvfb
+        if: inputs.xvfb
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
+        with:
+          version: ${{ inputs.docs-julia-version }}
+      - uses: julia-actions/cache@9353db09a0f2bbbdec6f41791918c75d37391b36 # v3.5.0
+
+      # The interactive AI signoff report, published with the docs. In a pull request it marks what the pull
+      # request changes. A failure here doesn't stop the docs.
+      - uses: industrial-math/.github/actions/setup-aisignoff@main
+        if: inputs.aisignoff-report
+        id: aisignoff
+        continue-on-error: true
+        with:
+          version: ${{ inputs.aisignoff-version }}
+          # only pushes write the blame cache, the one every other run starts from
+          cache: ${{ github.event_name == 'push' && 'true' || 'restore' }}
+      - name: AI signoff report
+        if: inputs.aisignoff-report && steps.aisignoff.outcome == 'success'
+        continue-on-error: true
+        env:
+          TITLE: ${{ inputs.report-title || github.event.repository.name }}
+          # since the merge preview's first parent, the base branch as this run merged it
+          SINCE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: |
+          aisignoff report --html docs/src/assets/aisignoff.html --title "$TITLE" --with-source ${SINCE:+--since "$SINCE"}
+
+      - name: Build and deploy documentation
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREFIX: ${{ inputs.xvfb && 'xvfb-run' || '' }}
+        run: |
+          julia --project=docs -e '
+            using Pkg
+            Pkg.develop(PackageSpec(path=pwd()))
+            Pkg.instantiate()'
+          ${PREFIX:+"$PREFIX"} julia --project=docs docs/make.jl

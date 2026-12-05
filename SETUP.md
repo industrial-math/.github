@@ -10,6 +10,7 @@ This repository (`industrial-math/.github`) holds everything that applies to the
 | `.github/workflows/pr-signoff.yml` | Reusable workflow *PR-signoff*: checks the AI declaration of a PR with aisignoff, sets labels |
 | `.github/workflows/signoff-badges.yml` | Reusable workflow *Signoff-Badges*: publishes the README badges of the PR declarations |
 | `.github/workflows/file-signoff.yml` | Reusable workflow *File-signoff*: file-level declarations with aisignoff (lint + badges) |
+| `.github/workflows/julia-ci.yml` | Reusable workflow *Julia CI*: tests and Documenter docs of a Julia package, with the signoff report (see [below](#julia-packages-documenter)) |
 | `.github/ISSUE_TEMPLATE/signoff-request.yml` | The issue form *Signoff: declare or attest files*, which IMGAgent turns into a `SIGNOFF.toml` pull request |
 | `.github/workflows/zensical-docs.yml` | Reusable workflow *Zensical docs*: builds `docs/` with Zensical, adds the signoff report, and publishes it on GitHub Pages (see [below](#documentation-sites-zensical)) |
 | `.github/workflows/reuse.yml`, `citation.yml`, `links.yml` | Reusable workflows *REUSE*, *Citation* and *Links* (see [Other checks](#other-checks)) |
@@ -146,8 +147,35 @@ and publish it with the reusable workflow *Zensical docs*:
 
 ## Julia packages (Documenter)
 
-The report is a page of the Documenter docs. In the docs job of `CI.yml`, check out with `fetch-depth: 0`, and
-before `make.jl`:
+The report is a page of the Documenter docs, built by the package's CI. The reusable workflow **Julia CI**
+(`julia-ci.yml`) is that whole CI: tests on every Julia version of the matrix, coverage to Codecov, and the docs
+with the report at the organisation's aisignoff version, so raising `ORG_VERSION` updates every package's report and
+the package's `CI.yml` never changes. Pick **Julia CI** under *Actions → New workflow*, or copy
+[`workflow-templates/julia-ci.yml`](workflow-templates/julia-ci.yml) over `.github/workflows/CI.yml` and replace
+`$default-branch` with `main`. The essential part:
+
+```yaml
+jobs:
+  ci:
+    uses: industrial-math/.github/.github/workflows/julia-ci.yml@main
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+    with:
+      julia-versions: '["1.12", "1"]'   # the default; "1" is the latest release
+      xvfb: true                        # tests and docs/make.jl under xvfb-run (GLMakie)
+```
+
+Its other inputs: `os` (runners as JSON, default `["ubuntu-latest"]`), `coverage`, `docs`, `docs-julia-version`
+(default `"1"`), `aisignoff-report`, `aisignoff-version` (empty: the organisation's) and `report-title` (default:
+the repository's name). The caller grants `actions: write`, `contents: write`, `statuses: write` and
+`pull-requests: read` for the docs job, as in the template. The check names become `ci / Julia 1.12 - ubuntu-latest`,
+`ci / Documentation` and so on; update the ruleset of `main` if it requires the old ones.
+
+The docs themselves stay in the package: a page `docs/src/aisignoff.md` with an iframe on `assets/aisignoff.html`
+(as in HyperCloudCore.jl), `"AI Signoff Report" => "aisignoff.md"` in `pages` of `docs/make.jl`, and
+`docs/src/assets/aisignoff.html` in `.gitignore`. `deploydocs` publishes it.
+
+A package with its own CI adds the report before `make.jl` in its docs job, after a checkout with `fetch-depth: 0`:
 
 ```yaml
 - uses: industrial-math/.github/actions/setup-aisignoff@main   # the organisation's version
@@ -159,10 +187,6 @@ before `make.jl`:
     SINCE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
   run: aisignoff report --html docs/src/assets/aisignoff.html --title "<Package>.jl" --with-source ${SINCE:+--since "$SINCE"}
 ```
-
-Then a page `docs/src/aisignoff.md` with an iframe on `assets/aisignoff.html` (as in HyperCloudCore.jl),
-`"AI Signoff Report" => "aisignoff.md"` in `pages` of `docs/make.jl`, and `docs/src/assets/aisignoff.html` in
-`.gitignore`. `deploydocs` publishes it.
 
 ## Other checks
 

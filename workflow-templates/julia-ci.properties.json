@@ -1,0 +1,6 @@
+{
+  "name": "Julia CI",
+  "description": "Tests a Julia package on Julia 1.12 and the latest release and builds its Documenter docs with the AI signoff report, at the organisation's aisignoff version.",
+  "iconName": "octicon beaker",
+  "filePatterns": ["Project.toml$"]
+}
