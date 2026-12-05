@@ -1,0 +1,80 @@
+# Reusable workflow: every aisignoff check of a Julia package from one caller file
+# (see workflow-templates/julia-signoff.yml), at the organisation's aisignoff version.
+# It picks the check for the event that started the run:
+#   pull_request_target           PR-signoff: the AI declaration of the pull request, and its labels
+#   pull_request, merge_group     File-signoff: every file (with [history], every line) is declared
+#   push, workflow_dispatch       File-signoff, and on the default branch the file badges and the
+#                                 Signoff-Badges of the merged PRs' declarations
+# Each job is the organisation's reusable workflow of the same name, so the checks, their security and the
+# aisignoff version stay in this repository: a package keeps only the caller and changes nothing on an update.
+# Nothing in it is Julia-specific beyond the exemption of CompatHelper's PRs, which PR-signoff already has: any
+# repository that wants all three checks can call it.
+#
+# The required status checks of a caller whose job is named "signoff", as in the template:
+#   signoff / pr-signoff / check      (pull requests; the run of pull_request_target)
+#   signoff / file-signoff / lint     (optional)
+# A job that is skipped for an event shows up only under the caller's and its own name ("signoff / pr-signoff",
+# "signoff / file-signoff"), never under the name of the check inside it, so a skipped job never stands in for a
+# required check.
+name: Julia signoff
+
+on:
+  workflow_call:
+    inputs:
+      aisignoff-version:
+        description: Release of aisignoff to install from PyPI; empty (the default) is the organisation's version
+        type: string
+        default: ""
+      weight:
+        description: File badge weighting, "files" or "lines"
+        type: string
+        default: files
+      allow-protected-change:
+        description: >-
+          Repository permissions of PR authors who may change exclude, [history] or [review] dir of SIGNOFF.toml, or
+          .git-blame-ignore-revs, in a pull request, comma-separated (admin, maintain, write); "" (the default):
+          nobody. See pr-signoff.yml.
+        type: string
+        default: ""
+      runs-on:
+        description: >-
+          Runner for the jobs: a label such as ubuntu-latest (the default) or private-runner (private repositories
+          only), or JSON for several labels or a runner group. See SETUP.md, "Self-hosted runner".
+        type: string
+        default: ubuntu-latest
+
+jobs:
+  pr-signoff:
+    if: github.event_name == 'pull_request_target'
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    uses: industrial-math/.github/.github/workflows/pr-signoff.yml@main
+    with:
+      aisignoff-version: ${{ inputs.aisignoff-version }}
+      allow-protected-change: ${{ inputs.allow-protected-change }}
+      runs-on: ${{ inputs.runs-on }}
+
+  file-signoff:
+    if: >-
+      ${{ github.event_name == 'push' || github.event_name == 'pull_request' ||
+          github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' }}
+    permissions:
+      contents: write   # the badges branch, on pushes to the default branch only
+    uses: industrial-math/.github/.github/workflows/file-signoff.yml@main
+    with:
+      aisignoff-version: ${{ inputs.aisignoff-version }}
+      weight: ${{ inputs.weight }}
+      runs-on: ${{ inputs.runs-on }}
+
+  signoff-badges:
+    if: >-
+      ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+          github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    permissions:
+      contents: write   # the badges branch
+    uses: industrial-math/.github/.github/workflows/signoff-badges.yml@main
+    with:
+      aisignoff-version: ${{ inputs.aisignoff-version }}
+      runs-on: ${{ inputs.runs-on }}

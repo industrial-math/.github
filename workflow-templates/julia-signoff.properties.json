@@ -1,0 +1,6 @@
+{
+  "name": "Julia signoff",
+  "description": "All aisignoff checks of a Julia package in one file, at the organisation's aisignoff version: the PR declaration, the file declarations (SIGNOFF.toml) and the README badges.",
+  "iconName": "octicon shield-check",
+  "filePatterns": ["Project.toml$"]
+}
