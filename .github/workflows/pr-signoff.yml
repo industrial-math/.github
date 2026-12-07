@@ -106,6 +106,7 @@ jobs:
           DESCRIPTION: ${{ github.event.pull_request.body }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           ALLOW: ${{ steps.author.outputs.allow }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           printf '%s\n' "$DESCRIPTION" > "$RUNNER_TEMP/description.md"
           # HEAD^1: the merge preview's first parent, the base branch as GitHub merged it
