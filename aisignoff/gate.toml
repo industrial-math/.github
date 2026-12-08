@@ -15,18 +15,21 @@ name = "Claude Sonnet"
 vendor = "Anthropic"
 version = "5"
 tier = { low = 0, medium = 1, high = 1, xhigh = 1, max = 1 }
+default-effort = "medium"
 
 [[model]]
 name = "Claude Opus"
 vendor = "Anthropic"
 version = "5"
 tier = { low = 1, medium = 2, high = 2, xhigh = 3, max = 3 }
+default-effort = "medium"
 
 [[model]]
 name = "Claude Fable"
 vendor = "Anthropic"
 version = "5"
 tier = { low = 2, medium = 3, high = 4, xhigh = 4, max = 4 }
+default-effort = "medium"
 
 # ---------------------------------------------------------------- OpenAI
 [[model]]
@@ -34,19 +37,21 @@ name = "GPT Terra"
 vendor = "OpenAI"
 version = "6"
 tier = { low = 0, medium = 1, high = 1, xhigh = 1, max = 1, ultra = 1 }
+default-effort = "medium"
 
 [[model]]
 name = "GPT Sol"
 vendor = "OpenAI"
 version = "6"
 tier = { low = 1, medium = 2, high = 2, xhigh = 3, max = 3, ultra = 3 }
+default-effort = "medium"
 
 [[model]]
 name = "GPT Astra"
 vendor = "OpenAI"
 version = "6"
 tier = { low = 2, medium = 3, high = 4, xhigh = 4, max = 4, ultra = 4 }
-
+default-effort = "medium"
 # ---------------------------------------------------------------- rules (for every file; repositories add their own)
 [[develop]]
 path = "**"
