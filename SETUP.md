@@ -45,9 +45,9 @@ This repository must be **public** for the defaults and the reusable workflows t
 
 ```markdown
 [![AI policy](https://img.shields.io/badge/AI_policy-declared-9558B2.svg)](https://github.com/industrial-math/.github/blob/main/.github/CONTRIBUTING.md#ai-assisted-contributions)
-[![AI generation](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<Package>.jl/badges/ai-generation.json)](https://github.com/industrial-math/.github/blob/main/.github/CONTRIBUTING.md#g-generation)
-[![Human review](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<Package>.jl/badges/ai-human-review.json)](https://github.com/industrial-math/.github/blob/main/.github/CONTRIBUTING.md#h-human-review)
-[![AI review](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<Package>.jl/badges/ai-review.json)](https://github.com/industrial-math/.github/blob/main/.github/CONTRIBUTING.md#a-ai-review)
+[![AI generation](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<Package>.jl/badges/ai-generation.json)](https://www.industrial-mathematics.org/aisignoff/levels/#generation-g0-to-g3)
+[![Human review](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<Package>.jl/badges/ai-human-review.json)](https://www.industrial-mathematics.org/aisignoff/levels/#human-review-h0-to-h3)
+[![AI review](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/industrial-math/<Package>.jl/badges/ai-review.json)](https://www.industrial-mathematics.org/aisignoff/levels/#ai-review-a0-to-a3)
 ```
 
 The three dynamic badges show "no declarations yet" until the first declared PR is merged. Run the *Signoff-Badges* workflow once by hand (*Actions → Signoff-Badges → Run workflow*) to create the `badges` branch.

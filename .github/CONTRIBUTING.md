@@ -34,145 +34,36 @@ julia --project -e 'using Pkg; Pkg.test()'
 
 ## AI-assisted contributions
 
-We **welcome the use of AI tools**: assistants, code generation and autonomous agents. The requirement is that every contribution to `main` **declares honestly how it was created and how it was reviewed**, on three axes:
+We **welcome AI tools**: assistants, code generation and autonomous agents. What we ask is that every contribution to `main` **declares honestly how it was made and checked**, on three axes, and that a human takes responsibility for it:
 
-- **G**: how much of it an AI generated;
-- **H**: how thoroughly a human reviewed it (always required: a human is responsible for every contribution);
-- **A**: how thoroughly an AI reviewed it.
-
-A declaration reads like **G2 · H2 · A1**: AI-generated, reviewed line by line by a human, and checked by a new AI session.
-
-The declaration is only required for pull requests into `main`. Work on your own branches as you like; the template and the automated check only apply when you open a PR.
-
-### G: generation
-
-| Level | Name | Meaning |
-|---|---|---|
-| **G0** | Human | Written by a human. Spell-checking and single-line autocomplete don't count as AI use. |
-| **G1** | AI-assisted | A human wrote the change; AI suggested or edited parts of it. |
-| **G2** | AI-generated | AI wrote substantial parts; a human directed the work and edited the result. |
-| **G3** | AI-autonomous | An agent produced the change largely end to end, with little human editing. |
-
-Choose the **highest** level that applies to any substantial part of the PR.
-
-### H: human review
-
-The levels describe what the human **did**, and each includes the ones below it.
-
-| Level | Name | What the human did |
-|---|---|---|
-| **H0** | Plausibility check | Looked at the result as a whole: it does what was asked, runs, and the output is plausible. |
-| **H1** | Tested | Ran the tests or reproduced the key results themselves, and read the important parts (interfaces, core numerics). |
-| **H2** | Reviewed | Read **every changed line**, understands it, and checked edge cases. |
-| **H3** | Validated | H2, plus an **independent check**: wrote new tests, compared against a reference solution or method (analytical solution, convergence order, literature), or a second person reviewed it. |
-
-For results and data:
-- **H1:** the results were regenerated or reproduced.
-- **H2:** every figure and number was checked against its source.
-- **H3:** the results were reproduced independently, by another person or with another method.
-
-### A: AI review
-
-The A axis counts only review that is **independent of the session that wrote the change**. What the generating session checks itself (running the tests, rereading its result) is part of generating, expected from G2 on, and no AI review. Each level includes the ones below it.
-
-| Level | Name | Meaning |
-|---|---|---|
-| **A0** | No independent AI review | No AI reviewed the change, or only the session that wrote it checked its own work. |
-| **A1** | Context-free check | A **new** session, without the generating conversation, reviewed the whole change against the task and ran the tests. Any model counts, including the one that wrote the change. |
-| **A2** | Check by a different model | A1, done by a **different, capable model**, which commits **one review report**. |
-| **A3** | Validated by a different model | A2, and the reviewer produced **new evidence**: new tests, edge cases or benchmarks, a comparison with a reference method or solution, a result derived another way, counterexamples. It commits the evidence with the report. It is the AI counterpart of H3. |
-
-**Context-free:** the reviewer gets the content and the task (the issue, the diff, the repository), not the generating conversation, its notes or the author's conclusions. A subagent with a fresh context counts. A second model that reviews inside the generating conversation doesn't: that is A0.
-
-**Different model:** a model that did not write any part of the change. Another model of the same vendor counts (Fable reviewing Opus); another version of the same model doesn't. For human-written changes (G0), every model is a different one.
-
-**Capable:** in the same tier as the highest model that wrote the change, or above; for G0, tier 1 or 2. A check by a weaker model counts as A1. The table is a guideline as of November 2026, by name only: a newer version of a name stays in its tier until the table changes. Models that aren't listed are placed by the repository's maintainers.
-
-| Tier | Claude (Anthropic) | ChatGPT (OpenAI) | Capable reviewer for |
+| | Generation (G) | Human review (H) | AI review (A) |
 |---|---|---|---|
-| 1 | Fable, Mythos | Astra | everything |
-| 2 | Opus | Sol | changes written by tier 2 to 4, and G0 |
-| 3 | Sonnet | Terra | changes written by tier 3 or 4 |
-| 4 | Haiku | Luna | changes written by tier 4 |
+| **0** | Human | Plausibility check | No independent AI review |
+| **1** | AI-assisted | Tested | Context-free check: a new session |
+| **2** | AI-generated | Reviewed line by line | Check by a different, capable model, with a report |
+| **3** | AI-autonomous | Independently validated | Validated by a different model, with new evidence |
 
-**Reviews are committed (A2–A3).** The review goes into a dedicated review folder as a Markdown file. If not noted otherwise in the repository, the folder is `reviews` and the file is named `commit#.md` or `pull#.md`, with the respective commit or pull request number. The review folder is excluded from the AI declaration.
-
-- **A2: exactly one Markdown file,** with only the results. In this organisation it follows the [report template](https://github.com/industrial-math/aisignoff/blob/main/examples/review-report.md).
-- **A3: the same report, plus the evidence:** new tests go into the test suite; other files (scripts, derivations, benchmark results) go into a folder with the report's name next to it.
-- **A1** needs no report, but gives its findings like A2 and A3 (below): what a context-free check by the model that wrote the change finds is the reference for what a different model finds at A2 and A3.
-
-The template keeps two lists apart:
-
-- **Findings in this change:** what the change itself introduces or makes worse, each with its severity and whether it is fixed or open. The line `Highest finding in this change:` at the top of the report gives the highest severity among them, or `none`.
-- **Outside this change:** problems the reviewer met that were there before the change, of any severity, each with the reason why the change isn't its cause. They don't count towards the highest finding, so a review can report a major problem elsewhere in the code without holding up the change. Maintainers read this section to see that it really is separate from the change.
-
-**Findings and fixes.** A review counts once each of its findings is fixed or listed as open in the report. Findings are rated on four levels, after IEEE Std 1044-2009:
-
-| Severity | Meaning | Code | Research and writing |
-|---|---|---|---|
-| **critical** | The work fails its purpose, or does harm | Data loss or corruption, a security hole, a crash or wrong results in the main use case | A central result or conclusion is wrong; a proof fails; data are misused |
-| **major** | A wrong result or behaviour in a case that matters, with no easy way around it | A wrong result for a supported input; a broken feature; a missing check that lets invalid input through | A wrong number, formula or figure that a reader would rely on; a gap in an argument; a reference that doesn't say what is claimed |
-| **minor** | A limited effect, or an easy way around it | A wrong result in a rare edge case; a misleading error message; a missing test | An imprecise statement; an inconsistency between text and table that doesn't change a result |
-| **trivial** | No effect on results or behaviour | Naming, style, comments, typos | Wording, layout, typos |
-
-The reviewer only reviews: it reports what it found and changes nothing in the change it reviews. Fixes are the author's. A fix for a minor or trivial finding needs no review of its own. A **major or critical finding in the change** should be fixed and the change reviewed again in a new session, with that review's report in place of the old one, before the change is merged; the check doesn't enforce this.
-
-The declaration gives the review's highest finding in this change in a line `AI-Review-Findings:` (`none`, `trivial`, `minor`, `major` or `critical`), in the PR template below the AI review boxes and in a commit message next to `AI-Review:`. The check needs that line for **A1, A2 and A3**, and for A2 and A3 also the report named after `Model and report:`: a file that the PR adds or changes, or a link (an earlier review's report doesn't count). Next to A0 the line isn't read. Any severity passes: the finding is recorded, not a threshold, and the reports show it as the findings level of the lines the review covered (F0 nothing open, F1 minor, F2 major, F3 critical open; F- not reviewed since the line last changed), until a later review of those lines finds it fixed. The check never reads the report: it is a guard against mistakes, and maintainers decide whether a report is in order.
-
-### Minimum levels per repository
-
-A repository can require more through the gate: `[[review]]` rules by path, with `min-human` and `min-ai`, in its
-`.github/aisignoff-gate.toml` (on top of the organisation's default). The PR check applies them, with the rules of the
-base branch. Without such a rule, the minimum is H0 for everything, and no AI review is required.
+A declaration reads like **G2 · H2 · A1**. The levels, what each requires, and the findings a review records (F0–F3) are defined by [aisignoff](https://www.industrial-mathematics.org/aisignoff/levels/), which checks them on every pull request. This section only adds what is particular to this organisation. The declaration is required for pull requests into `main`; work on your own branches as you like.
 
 ### How to declare
 
-The **AI declaration** section of the PR template asks a few questions. Tick what applies; the check derives the whole declaration from the ticks:
+Fill in the **AI declaration** of the pull request template: tick one generation level and the models that wrote parts of it (with the effort they ran with), the highest human review you did, and the highest independent AI review that was done (none ticked is A0). For A1–A3, write the review's highest finding after `AI-Review-Findings:`. Keep the questions as they are: the check reads the ticks. `aisignoff pr-body` prints the template with your model ticked, and `aisignoff guide --role dev` is the brief for an AI agent.
 
-- **Generation:** tick exactly one of G0–G3.
-- **AI models:** for G1–G3, tick the model families that wrote parts of the change (Claude Fable, Opus or Sonnet; GPT Astra, Sol or Terra), or tick **Other** and write the tool and model after it, e.g. `Other: Gemini 3 Pro (Google)`. For G0, leave them all unticked.
-- **Human review:** tick the highest level you did. The levels build on each other, so H2 says H0 and H1 too; ticking those as well changes nothing.
-- **AI review:** tick the highest level that was done, or A0; the highest ticked one counts, and none ticked means A0. For A2 and A3, write the reviewing model and the report after `Model and report:` (e.g. `GPT Sol (OpenAI), reviews/pull12.md`); it must be a model that didn't write the change. Write the report's highest finding in this change after `AI-Review-Findings:`. For A1, the reviewing model is taken to be the one that wrote the change, in a new session, unless you name another after `Model, if not one of the above:`; write what that session found after `AI-Review-Findings:` too (`none` if nothing).
-- **Responsible human:** the person who opens the PR; by ticking a human review level they take responsibility for the change, however it was created. A PR opened by a bot or app account adds a line `Responsible person: @login` naming a human instead. Dependency update bots (Dependabot, CompatHelper) skip the check.
+- **The responsible human** is the person who opens the pull request: by ticking a human review level they take responsibility for the change, however it was made. A pull request opened by a bot or app account names a human on a line `Responsible person: @login`. Dependency update bots (Dependabot, CompatHelper) skip the check.
 
-Keep the questions as they are in the template: the check reads only boxes outside comments and code blocks, and fails if a level is missing. The only line to fill in is `AI-Review-Findings:`, for A1, A2 and A3; leftover `AI-Generation:`-style lines from the previous template next to ticked boxes are an error.
+### Reviews
 
-The check is [aisignoff](https://github.com/industrial-math/aisignoff) (`aisignoff lint --declare-from`), which reads the description exactly as the merge commit will carry it. In repositories with a `SIGNOFF.toml` it also checks every file (and with `[history]` every line) of the merged result, applies the repository's `[policy]` from `main`, and doesn't let a PR change `[policy]`, `version`, `exclude` or `[history]`: maintainers commit such changes to `main` directly.
+- **The gate.** Which models may write a path and which reviews it needs are the organisation's rules (`aisignoff/gate.toml` in this repository: the ranking of models by tier and effort), plus a repository's own `.github/aisignoff-gate.toml` on top (minimum levels by path). The pull request check applies the rules of the base branch. Without a rule, the minimum is H0, and no AI review is required. See [the gate](https://www.industrial-mathematics.org/aisignoff/gate/).
+- **Reports** of A2 and A3 follow the [report template](https://github.com/industrial-math/aisignoff/blob/main/examples/review-report.md) and go into the review folder (`reviews/`), named after the pull request (`pull12.md`) or commit; A3's evidence goes into a folder of the same name. A reviewer only reviews and changes nothing; the fixes are the author's. A **major or critical finding** in the change should be fixed and reviewed again in a new session before the merge (the check records findings, it doesn't block on them).
+- **A review after the merge** goes into the review folder in a pull request of its own, as a record file written by `aisignoff attest`. `aisignoff guide --role review` is the brief for an AI reviewer.
 
-The check runs on every PR into `main`, adds the labels `ai:G*`, `human:H*` and `ai-review:A*`, and shows the derived declaration in its job summary, in the same keys as `SIGNOFF.toml`. Our repositories merge PRs with a merge commit whose message is the **PR title and description**, so the ticked questions become part of the history on `main` and travel with the code into mirrors, forks and archived releases. Each repository can show badges summarising its declared history.
+See [Reviews](https://www.industrial-mathematics.org/aisignoff/reviews/) for how reviews count and how findings are cleared.
 
-### Declaring files: SIGNOFF.toml
+### The check
 
-The PR declaration describes each *change*. Repositories that also contain results, data, notebooks or papers, or that are published in a single commit, declare the *files* instead. They use [aisignoff](https://github.com/industrial-math/aisignoff) and a path-based `SIGNOFF.toml`, which works like `REUSE.toml`:
+The **PR-signoff** check runs [aisignoff](https://github.com/industrial-math/aisignoff) on every pull request into `main` (`aisignoff lint --declare-from`): it reads the description exactly as the merge commit will carry it, checks it against the levels' rules and the gate, adds the labels `ai:G*`, `human:H*` and `ai-review:A*`, and shows the declaration in its job summary. See [the check before the merge](https://www.industrial-mathematics.org/aisignoff/pull-requests/).
 
-```bash
-pipx install "git+https://github.com/industrial-math/aisignoff"
-aisignoff init -g G0 -H H2 -a A0 --reviewed-by "Jane Doe"            # default for everything
-aisignoff annotate results/ -g G2 -H H1 -a A1 \
-    --assisted-by "Claude Opus 5.5 (Anthropic)" \
-    --ai-reviewed-by "Claude Opus 5.5 (Anthropic), new session without the generating conversation" \
-    --findings none \
-    --reviewed-by "Jane Doe"                                       # the exceptions
-aisignoff lint                                                        # every file declared?
-```
-
-The same levels, rules and policy apply. aisignoff reads declarations only from `SIGNOFF.toml` and from git, never from the content of a file: a declaration in a header comment (the inline tags up to 1.0.0rc6) no longer counts, see [Upgrading](https://www.industrial-mathematics.org/aisignoff/migrating/).
-
-Prefer not to use the command line? In repositories with the IMGAgent App, the issue form **Signoff: declare or attest files** opens the pull request for you, without AI; or write `@IMGAgent signoff` in an issue and say in your own words what to record. You review and merge the pull request.
-
-If a repository has a `SIGNOFF.toml`, **update it in the same PR** whenever your change alters how a file was created or reviewed. The *File-signoff* check fails if any file is left without a valid declaration.
-
-**From earlier versions of this policy.** Until November 2026 (aisignoff before 1.0.0rc6, `SIGNOFF.toml` version 3), the AI review scale counted the self-check of the generating session:
-
-| Previous | Now |
-|---|---|
-| A0 (none) | A0 |
-| A1 (self-check) | A0 |
-| A2 (new session) | A1, or A2 if the reviewer was a different, capable model and its report is committed |
-| A3 (different model, extensive) | A3 if it produced new evidence, else A2 |
-
-aisignoff reads only version 4: convert an older `SIGNOFF.toml` as [Upgrading](https://www.industrial-mathematics.org/aisignoff/migrating/) says. With `[history]`, `SIGNOFF.toml` never declares an AI review (aisignoff 0.31): a landed commit keeps the AI review its message declared, until a newer review is recorded in the review folder. Without `[history]`, its annotations declare all three levels, the AI review included, and the results are marked self-declared ([Two modes](https://www.industrial-mathematics.org/aisignoff/signoff-toml/#two-modes)).
-
+Repositories with a `SIGNOFF.toml` also check every line of `main` (**File-signoff**), and may publish badges. With `[history]`, each line takes the declaration of the pull request that last changed it; `SIGNOFF.toml` holds the settings, the declaration of older lines, and a person's corrections and reviews, so **update it in the same pull request** when your change needs that (a correction is a person's word, never an agent's). Its protected settings (`exclude`, `[history]`, `[review] dir`, overrides) are changed on `main` directly. See [the quick start](https://www.industrial-mathematics.org/aisignoff/getting-started/). Prefer not to use the command line? The issue form **Signoff: declare or attest files** opens the pull request for you.
 
 ### Responsibility
 
