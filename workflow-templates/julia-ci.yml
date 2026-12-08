@@ -13,8 +13,9 @@ on:
     types: [opened, synchronize, reopened, edited]
 
 concurrency:
-  # cancel intermediate runs of the same pull request
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # cancel intermediate runs of the same pull request; an edit of its title or description (which runs nothing, see
+  # below) goes into a group of its own, so that it never cancels a run of the tests
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.action == 'edited' && github.event.changes.base == null && '-edited' || '' }}
   cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
 
 permissions:
