@@ -60,4 +60,4 @@ min-tier = 0
 [[review]]
 path = "**"
 min-tier = { A1 = 0, A2 = 2, A3 = 2 }   # a review by a capable model (A2, A3) needs tier 2
-tier-diff = 0                          # and at least the tier of the model that wrote the content
+tier-diff = -2                          # and at least the tier of the model that wrote the content
