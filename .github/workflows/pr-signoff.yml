@@ -19,8 +19,8 @@
 # The declaration travels into git through the merge commit, whose message is the PR title and
 # description (see SETUP.md); the "Signoff-Badges" workflow reads it from there.
 #
-# Security: runs on pull_request_target so it can label PRs from forks. It checks out GitHub's merge
-# preview without credentials and only reads it: aisignoff is installed from PyPI (actions/setup-aisignoff
+# Security: runs on pull_request_target so it can label PRs from forks. It checks out the base branch without
+# credentials, merges the pull request's head into it (the merge preview) and only reads the result: aisignoff is installed from PyPI (actions/setup-aisignoff
 # of this repository, never the pull request's) and runs no code of the repository.
 name: PR-signoff
 
@@ -65,15 +65,33 @@ jobs:
       pull-requests: write
       issues: write
     steps:
-      - name: Check out the merge preview
+      # The merge preview, built here rather than read from refs/pull/N/merge: GitHub rebuilds that ref lazily, so
+      # right after a stacked pull request is retargeted (its base landed), it still merges into the old base, which
+      # isn't on the default branch's first-parent history, and the check can't tell which lines are new. Here, the
+      # base branch as it is now, and the pull request's head merged into it.
+      - name: Check out the base branch
         uses: actions/checkout@v7
         with:
-          ref: refs/pull/${{ github.event.pull_request.number }}/merge
+          ref: ${{ github.event.pull_request.base.ref }}
           fetch-depth: 0   # the whole history: the base branch, and the lines' declarations ([history])
           persist-credentials: false
+
+      - name: Merge the pull request into it
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
           # A fork's code under pull_request_target: safe here, since nothing of it runs. aisignoff comes from
           # PyPI (the next step, from this workflow's own action) and only reads the files and git history.
-          allow-unsafe-pr-checkout: true  # zizmor: ignore[unsafe-checkout]
+          git fetch --no-tags --quiet origin "+refs/pull/$NUMBER/head:refs/remotes/pull/head"
+          if [ "$(git rev-parse refs/remotes/pull/head)" != "$HEAD_SHA" ]; then
+            echo "::notice::the pull request's head moved since this event; the next run checks it"
+          fi
+          if ! git -c user.name=aisignoff -c user.email=aisignoff@users.noreply.github.com \
+              merge --no-ff --no-edit --quiet refs/remotes/pull/head; then
+            echo "::error::the pull request doesn't merge cleanly into ${{ github.event.pull_request.base.ref }}: resolve the conflicts first"
+            exit 1
+          fi
 
       # Only restores the blame cache: a run on a pull request never writes one.
       - uses: industrial-math/.github/actions/setup-aisignoff@main
