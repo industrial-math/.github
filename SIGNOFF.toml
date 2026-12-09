@@ -7,7 +7,8 @@ version = 4
 
 # exclude = ["reviews/**", "docs/build/**"]   # files that need no declaration,
 # such as the committed AI reviews in reviews/ (CONTRIBUTING.md)
-
+[history]
+default-branch = "main"
 # A commit or pull request that declares A1, A2 or A3 says the highest severity its review found in
 # the change, in a line "AI-Review-Findings: minor" (none, trivial, minor, major or critical).
 # Reports show it as the findings level F0-F3 of the lines the review covered.
@@ -17,6 +18,5 @@ version = 4
 path = "**"
 AI-Generation = "G2"
 Human-Review = "H1"
-AI-Review = "A0"
 Reviewed-by = ["blhackslash <dev@blackslash.win>"]
-Assisted-by = ["Claude Opus 5.5 (Anthropic)"]
+Assisted-by = ["Claude Opus 5.5 (Anthropic) [effort=medium]"]
