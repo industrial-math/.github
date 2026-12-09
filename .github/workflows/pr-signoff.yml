@@ -21,7 +21,9 @@
 #
 # Security: runs on pull_request_target so it can label PRs from forks. It checks out the base branch without
 # credentials, merges the pull request's head into it (the merge preview) and only reads the result: aisignoff is installed from PyPI (actions/setup-aisignoff
-# of this repository, never the pull request's) and runs no code of the repository.
+# of this repository, never the pull request's) and runs no code of the repository. The fetch of the pull
+# request's head gets the job's token for that one command (a private repository refuses an anonymous fetch);
+# the checkout never stores it.
 name: PR-signoff
 
 on:
@@ -76,15 +78,27 @@ jobs:
           fetch-depth: 0   # the whole history: the base branch, and the lines' declarations ([history])
           persist-credentials: false
 
-      - name: Merge the pull request into it
+      # The token is given to this one git command, through its environment: a private repository refuses the
+      # anonymous fetch ("could not read Username"), a public one doesn't need it. Nothing is written to the
+      # checkout's git config, so the steps that read the pull request's files run without credentials in it.
+      - name: Fetch the pull request's head
         env:
           NUMBER: ${{ github.event.pull_request.number }}
+          TOKEN: ${{ github.token }}
+        run: |
+          auth="$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git fetch --no-tags --quiet origin "+refs/pull/$NUMBER/head:refs/remotes/pull/head"
+
+      - name: Merge the pull request into it
+        env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}   # a branch name: through the environment, never the script
         run: |
           # A fork's code under pull_request_target: safe here, since nothing of it runs. aisignoff comes from
           # PyPI (the next step, from this workflow's own action) and only reads the files and git history.
-          git fetch --no-tags --quiet origin "+refs/pull/$NUMBER/head:refs/remotes/pull/head"
           if [ "$(git rev-parse refs/remotes/pull/head)" != "$HEAD_SHA" ]; then
             echo "::notice::the pull request's head moved since this event; the next run checks it"
           fi
