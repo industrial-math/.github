@@ -47,7 +47,7 @@ A declaration reads like **G2 · H2 · A1**. The levels, what each requires, and
 
 ### How to declare
 
-Fill in the **AI declaration** of the pull request template: tick one generation level and the models that wrote parts of it (with the effort they ran with), the highest human review you did, and the highest independent AI review that was done (none ticked is A0). For A1–A3, write the review's highest finding after `AI-Review-Findings:`. Keep the questions as they are: the check reads the ticks. `aisignoff pr-body` prints the template with your model ticked, and `aisignoff guide --role dev` is the brief for an AI agent.
+Fill in the **AI declaration** of the pull request template for generation, the models that wrote parts of it and their effort, and human review. Keep the questions as they are: the check reads the ticks. The description declares generation and human review only; an independent AI review and its findings belong in a record file in the review folder. `aisignoff pr-body` prints the template, and `aisignoff guide --role dev` is the brief for an AI agent.
 
 - **The responsible human** is the person who opens the pull request: by ticking a human review level they take responsibility for the change, however it was made. A pull request opened by a bot or app account names a human on a line `Responsible person: @login`. Dependency update bots (Dependabot, CompatHelper) skip the check.
 
@@ -55,7 +55,7 @@ Fill in the **AI declaration** of the pull request template: tick one generation
 
 - **The gate.** Which models may write a path and which reviews it needs are the organisation's rules (`aisignoff/gate.toml` in this repository: the ranking of models by tier and effort), plus a repository's own `.github/aisignoff-gate.toml` on top (minimum levels by path). The pull request check applies the rules of the base branch. Without a rule, the minimum is H0, and no AI review is required. See [the gate](https://www.industrial-mathematics.org/aisignoff/gate/).
 - **Reports** of A2 and A3 follow the [report template](https://github.com/industrial-math/aisignoff/blob/main/examples/review-report.md) and go into the review folder (`reviews/`), named after the pull request (`pull12.md`) or commit; A3's evidence goes into a folder of the same name. A reviewer only reviews and changes nothing; the fixes are the author's. A **major or critical finding** in the change should be fixed and reviewed again in a new session before the merge (the check records findings, it doesn't block on them).
-- **A review after the merge** goes into the review folder in a pull request of its own, as a record file written by `aisignoff attest`. `aisignoff guide --role review` is the brief for an AI reviewer.
+- **Recording a review.** Before the merge, an independent reviewer uses `aisignoff attest --self` to record the review on the pull request branch. After the merge, the reviewer uses `aisignoff attest` and opens a separate pull request containing only review-folder additions. See `aisignoff guide --role review` for the reviewer’s instructions.
 
 See [Reviews](https://www.industrial-mathematics.org/aisignoff/reviews/) for how reviews count and how findings are cleared.
 
