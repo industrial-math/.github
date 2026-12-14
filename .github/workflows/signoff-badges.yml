@@ -41,7 +41,7 @@ jobs:
           fetch-depth: 0
       - uses: industrial-math/.github/actions/setup-aisignoff@main
         with:
-          version: ${{ inputs.aisignoff-version }}
+          version: ${{ inputs.aisignoff-version || vars.AISIGNOFF_VERSION }}
           cache: "false"   # only reads commit messages, never blames
       - name: Count declarations
         run: aisignoff badge --commits --markdown --out "$RUNNER_TEMP/ai-badges" >> "$GITHUB_STEP_SUMMARY"
