@@ -111,7 +111,7 @@ jobs:
       # Only restores the blame cache: a run on a pull request never writes one.
       - uses: industrial-math/.github/actions/setup-aisignoff@main
         with:
-          version: ${{ inputs.aisignoff-version }}
+          version: ${{ inputs.aisignoff-version || vars.AISIGNOFF_VERSION }}
           cache: restore
 
       - name: May the author change the rules?
