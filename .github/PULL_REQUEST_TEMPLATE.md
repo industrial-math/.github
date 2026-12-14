@@ -15,7 +15,9 @@ Closes #
      the person who opened the PR is the responsible human for whatever created the change.
      Keep the questions as they are.
      Opened by a bot or app account? Add a line "Responsible person: @login" below this comment.
-     See CONTRIBUTING.md, "AI-assisted contributions". -->
+     An independent AI review isn't declared here: the reviewer records it in the review folder.
+     See CONTRIBUTING.md, "AI-assisted contributions".
+     What each level means: https://www.industrial-mathematics.org/aisignoff/levels/ -->
 
 Generation (tick exactly one: the highest level of any substantial part):
 - [ ] **G0** Written by a human, without AI
@@ -24,7 +26,7 @@ Generation (tick exactly one: the highest level of any substantial part):
 - [ ] **G3** AI-autonomous: an agent produced it largely end to end
 
 AI models that wrote parts of it (G1-G3, tick all that apply, and write the effort it ran with after "effort="):
-<!-- The efforts the gate allows: Claude Sonnet 5 (Anthropic): low, medium, high, xhigh, max; Claude Opus 5 (Anthropic): low, medium, high, xhigh, max; Claude Fable 5 (Anthropic): low, medium, high, xhigh, max; GPT Terra 6 (OpenAI): low, medium, high, xhigh, max, ultra; GPT Sol 6 (OpenAI): low, medium, high, xhigh, max, ultra; GPT Astra 6 (OpenAI): low, medium, high, xhigh, max, ultra. Left empty, the model's smallest tier counts. -->
+<!-- The efforts the gate allows: Claude Sonnet 5 (Anthropic): low, medium, high, xhigh, max; Claude Opus 5 (Anthropic): low, medium, high, xhigh, max; Claude Fable 5 (Anthropic): low, medium, high, xhigh, max; GPT Terra 6 (OpenAI): low, medium, high, xhigh, max, ultra; GPT Sol 6 (OpenAI): low, medium, high, xhigh, max, ultra; GPT Astra 6 (OpenAI): low, medium, high, xhigh, max, ultra. Left empty, it counts as the default effort (Claude Sonnet 5 (Anthropic): medium; Claude Opus 5 (Anthropic): medium; Claude Fable 5 (Anthropic): medium; GPT Terra 6 (OpenAI): medium; GPT Sol 6 (OpenAI): medium; GPT Astra 6 (OpenAI): medium), or else the model's smallest tier. -->
 - [ ] **Claude Sonnet 5** (Anthropic) [effort=]
 - [ ] **Claude Opus 5** (Anthropic) [effort=]
 - [ ] **Claude Fable 5** (Anthropic) [effort=]

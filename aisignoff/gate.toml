@@ -4,7 +4,7 @@
 # lint of what has landed never reads this file. See https://www.industrial-mathematics.org/aisignoff/gate/
 #
 # One tier per model environment (name, version, effort). The efforts are the vendors' own words; an effort
-# that isn't listed may not be used, and a model named without an effort counts at its smallest tier.
+# that isn't listed may not be used, and a model named without an effort counts at its default effort (medium).
 # After a change of the ranking, write the pull request template again:
 #   aisignoff template --out .github/PULL_REQUEST_TEMPLATE.md
 version = 1
