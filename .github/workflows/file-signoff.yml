@@ -66,7 +66,7 @@ jobs:
       - uses: industrial-math/.github/actions/setup-aisignoff@main
         if: steps.config.outputs.configured == 'true'
         with:
-          version: ${{ inputs.aisignoff-version }}
+          version: ${{ inputs.aisignoff-version || vars.AISIGNOFF_VERSION }}
           # only runs on the default branch write the cache, the one every other run starts from
           cache: ${{ env.PUBLISH == 'true' && 'true' || 'restore' }}
       - name: Summary and folder report
