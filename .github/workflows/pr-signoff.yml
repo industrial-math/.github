@@ -13,6 +13,8 @@
 #   - the responsible human: the PR author, or the "Responsible person: @login" line for PRs opened by bots
 #   - the gate's rules (the organisation's aisignoff/gate.toml and the repository's .github/aisignoff-gate.toml)
 #   - in repositories with SIGNOFF.toml, every file and (with [history]) every line of the merged result
+#   - (aisignoff 0.50 or later) that the pull request contains the base branch's current tip, so that the tree
+#     that is checked is the tree that lands: otherwise the check asks to merge or rebase the base branch in
 #   - that the PR doesn't change exclude, [history] or [review] dir of SIGNOFF.toml, or the entries of
 #     .git-blame-ignore-revs: such changes are committed to main directly. A repository can let PR authors with
 #     some permissions change them (input allow-protected-change, aisignoff 0.30 or later)
@@ -134,16 +136,41 @@ jobs:
             }
             core.setOutput('allow', allowed.includes(role) ? 'true' : 'false');
 
+      # aisignoff 0.50 and later check the pull request against the target tip as it is now: the preview must have
+      # the target and the topic as its parents, in that order, and the topic's tree. The target is fetched again
+      # here, right before the check, so a target that moved since the checkout makes the check ask for a sync. The
+      # token is given to this one command only, as above.
+      - name: Fetch the current target tip
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          TOKEN: ${{ github.token }}
+        run: |
+          auth="$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git fetch --no-tags --quiet origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+
       - name: Check the declaration
         env:
           DESCRIPTION: ${{ github.event.pull_request.body }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
           ALLOW: ${{ steps.author.outputs.allow }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           printf '%s\n' "$DESCRIPTION" > "$RUNNER_TEMP/description.md"
-          # HEAD^1: the merge preview's first parent, the base branch as GitHub merged it
-          args=(--declare-from "$RUNNER_TEMP/description.md" --author "$AUTHOR" --base HEAD^1)
+          if aisignoff lint --help | grep -q -e --preview-topic; then
+            # aisignoff 0.50 or later: the target tip as fetched just now, and the topic (the pull request's head)
+            # named independently of the preview. A preview built on an older target, or whose tree isn't the
+            # topic's, fails with the request to take the target in.
+            args=(--declare-from "$RUNNER_TEMP/description.md" --author "$AUTHOR"
+                  --base "origin/$BASE_REF" --preview-topic refs/remotes/pull/head)
+          else
+            # an older release (remove this branch when the organisation's version is 0.50 or later):
+            # HEAD^1 is the merge preview's first parent, the base branch as it was merged
+            args=(--declare-from "$RUNNER_TEMP/description.md" --author "$AUTHOR" --base HEAD^1)
+          fi
           aisignoff report --json "${args[@]}" > "$RUNNER_TEMP/report.json" 2> "$RUNNER_TEMP/report.err" || true
           if [ "$ALLOW" = true ]; then args+=(--allow-protected-change); fi
           set +e

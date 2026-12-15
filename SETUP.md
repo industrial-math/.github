@@ -63,7 +63,9 @@ the input `aisignoff-version`): one parser and one set of rules for the PR templ
   any severity passes), the review report (A2, A3) and the responsible human (the author, or
   `Responsible person: @login` for PRs opened by bots). In a repository without `SIGNOFF.toml`, that's all it checks.
 - **With `SIGNOFF.toml`:** also every file, and with `[history]` every line, of GitHub's merge preview, with the
-  gate's rules of the base branch, so a PR can't lower the bar for itself. A PR that changes `exclude`, `[history]` or
+  gate's rules of the base branch, so a PR can't lower the bar for itself. With aisignoff 0.50 or later the PR has to contain the base branch's current tip: when the base moved, the check
+  fails and asks to merge or rebase it in (a review of a file that both changed is then recorded again; the other
+  reviews stay). Turn on *Require branches to be up to date before merging* so the check runs again after each sync. A PR that changes `exclude`, `[history]` or
   `[review] dir`, the entries of `.git-blame-ignore-revs` (or removes `SIGNOFF.toml`) fails, also for maintainers: they
   commit such changes to `main` directly (with `undeclared = "error"`, give the commit message "Key: value" lines, such
   as `AI-Generation: G0`). A repository can instead let PR authors with some permissions make them, with the input
