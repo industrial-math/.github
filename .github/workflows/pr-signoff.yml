@@ -104,6 +104,9 @@ jobs:
           if [ "$(git rev-parse refs/remotes/pull/head)" != "$HEAD_SHA" ]; then
             echo "::notice::the pull request's head moved since this event; the next run checks it"
           fi
+          # Detached: the preview must not be built on the checked-out default branch, or aisignoff would read that
+          # branch as the target and take the preview for its tip ("the target moved").
+          git switch --detach --quiet
           if ! git -c user.name=aisignoff -c user.email=aisignoff@users.noreply.github.com \
               merge --no-ff --no-edit --quiet refs/remotes/pull/head; then
             echo "::error::the pull request doesn't merge cleanly into $BASE_REF: resolve the conflicts first"
@@ -149,7 +152,8 @@ jobs:
           echo "::add-mask::$auth"
           GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
             GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
-            git fetch --no-tags --quiet origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+            git fetch --no-tags --quiet origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF" \
+              "+refs/heads/$BASE_REF:refs/heads/$BASE_REF"   # the local branch too: aisignoff reads the target from it
 
       - name: Check the declaration
         env:
