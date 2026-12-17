@@ -8,7 +8,7 @@
 # lines. "aisignoff badge --commits" reads them exactly as PR-signoff read the description, including the
 # trailers and templates of earlier policies; commits without a declaration (from before the policy) are
 # not counted, and the job summary says how many are.
-# Needs no SIGNOFF.toml. aisignoff's version is the organisation's (actions/setup-aisignoff).
+# Needs no SIGNOFF.toml. aisignoff's version is the organisation's (the variable AISIGNOFF_VERSION).
 name: Signoff-Badges
 
 on:

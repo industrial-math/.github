@@ -14,7 +14,7 @@ This repository (`industrial-math/.github`) holds everything that applies to the
 | `.github/ISSUE_TEMPLATE/signoff-request.yml` | The issue form *Signoff: declare or attest files*, which IMGAgent turns into a `SIGNOFF.toml` pull request |
 | `.github/workflows/zensical-docs.yml` | Reusable workflow *Zensical docs*: builds `docs/` with Zensical, adds the signoff report, and publishes it on GitHub Pages (see [below](#documentation-sites-zensical)) |
 | `.github/workflows/reuse.yml`, `citation.yml`, `links.yml` | Reusable workflows *REUSE*, *Citation* and *Links* (see [Other checks](#other-checks)) |
-| `actions/setup-aisignoff/` | Installs aisignoff at the **organisation's version** (set there, in one place) and keeps its blame cache; used by every workflow above, and by a repository's own steps |
+| `actions/setup-aisignoff/` | Installs aisignoff at the **organisation's version** (the variable `AISIGNOFF_VERSION`; its fallback is set there) and keeps its blame cache; used by every workflow above, and by a repository's own steps |
 | `actions/publish-badges/` | Commits badge files to a repository's `badges` branch (File-signoff, Signoff-Badges) |
 | `.github/workflows/pr-signoff-check.yml`, `file-signoff-check.yml`, `reuse-check.yml`, `SIGNOFF.toml` | This repository's own checks, with the reusable workflows above |
 | `.github/workflows/workflow-lint.yml`, `.github/zizmor.yml`, `.github/dependabot.yml` | Checks of this repository's workflows (actionlint, zizmor), and Dependabot for their action versions |
@@ -72,8 +72,9 @@ annotations), `.github/aisignoff-gate.toml`, `.git-blame-ignore-revs` (and the f
 It is also red when it couldn't compare, for example while the pull request still has to take the base branch in.
 
 A repository requires both checks, or only `pr-signoff / check`. Then Protection is a hint: **whoever can merge can
-also change the protected files**, and lower gate rules count for the pull request that lowers them. The third job,
-`pr-signoff / evaluate`, only computes the results: don't require it.
+also change the protected files**, and lower gate rules count for the pull request that lowers them. The maintainer
+first requires `pr-signoff / protection` on their own repositories only. The third job, `pr-signoff / evaluate`, only
+computes the results: don't require it.
 
 To let maintainers, and nobody else, merge protected changes, use **two rulesets** for `main` (*Settings → Rules →
 Rulesets*), because a bypass always covers a whole ruleset:
@@ -109,7 +110,7 @@ remove it from the caller.
 
 For repositories with results, data or papers, or with casual single-commit uploads:
 
-1. **Once for the organisation:** every workflow installs aisignoff from PyPI through `actions/setup-aisignoff`, at the **organisation's version**, `ORG_VERSION` in [`actions/setup-aisignoff/action.yml`](actions/setup-aisignoff/action.yml). Raise it there to update every repository at once (PR-signoff, File-signoff, Signoff-Badges and the report in the docs alike), after checking the aisignoff changelog for **Breaking** changes; a repository can set the input `aisignoff-version` itself to differ. aisignoff is back on 0.x versions: the order of releases is 0.14, 1.0.0rc1 to 1.0.0rc10, 0.15.0, so 0.15.0 has everything the release candidates had, and "1.0.0rcN or later" in these docs includes 0.15.0 ([Versions](https://www.industrial-mathematics.org/aisignoff/compatibility/#versions)). Pin an exact version; a range such as `>=1.0.0rc6` doesn't include 0.15.0. The action also keeps aisignoff's [blame cache](https://www.industrial-mathematics.org/aisignoff/cache/) between runs, so that a run only blames the commits since the last one on the default branch.
+1. **Once for the organisation:** every workflow installs aisignoff from PyPI through `actions/setup-aisignoff`, at the **organisation's version**: the organisation's Actions variable `AISIGNOFF_VERSION` (*Organisation settings → Secrets and variables → Actions → Variables*), which PR-signoff, File-signoff, Signoff-Badges and Zensical docs read. Where it isn't visible, and in Julia CI and a repository's own steps, which don't read it, the fallback counts: `ORG_VERSION` in [`actions/setup-aisignoff/action.yml`](actions/setup-aisignoff/action.yml), now 0.61.0. Raise both together to update every repository at once, after checking the aisignoff changelog for **Breaking** changes; a repository can set the input `aisignoff-version` itself to differ. aisignoff is back on 0.x versions: the order of releases is 0.14, 1.0.0rc1 to 1.0.0rc10, 0.15.0, so 0.15.0 has everything the release candidates had, and "1.0.0rcN or later" in these docs includes 0.15.0 ([Versions](https://www.industrial-mathematics.org/aisignoff/compatibility/#versions)). Pin an exact version; a range such as `>=1.0.0rc6` doesn't include 0.15.0. The action also keeps aisignoff's [blame cache](https://www.industrial-mathematics.org/aisignoff/cache/) between runs, so that a run only blames the commits since the last one on the default branch.
 2. **Per repository:** add the **File-signoff** workflow (*Actions → New workflow*), and `SIGNOFF.toml`: write `@IMGAgent signoff` in an issue to have it set up, or run `aisignoff init …` and `aisignoff annotate …` yourself. It runs `aisignoff lint` on every push, PR and merge queue run, and on pushes to `main` it publishes the badges:
 
 ```markdown
@@ -180,10 +181,10 @@ and publish it with the reusable workflow *Zensical docs*:
 
 The report is a page of the Documenter docs, built by the package's CI. The reusable workflow **Julia CI**
 (`julia-ci.yml`) is that whole CI: tests on every Julia version of the matrix, coverage to Codecov, and the docs
-with the report at the organisation's aisignoff version, so raising `ORG_VERSION` updates every package's report and
-the package's `CI.yml` never changes. Pick **Julia CI** under *Actions → New workflow*, or copy
-[`workflow-templates/julia-ci.yml`](workflow-templates/julia-ci.yml) over `.github/workflows/CI.yml` and replace
-`$default-branch` with `main`. The essential part:
+with the report at the fallback version `ORG_VERSION` (it doesn't read the variable `AISIGNOFF_VERSION`), so raising
+`ORG_VERSION` updates every package's report and the package's `CI.yml` never changes. Pick **Julia CI** under
+*Actions → New workflow*, or copy [`workflow-templates/julia-ci.yml`](workflow-templates/julia-ci.yml) over
+`.github/workflows/CI.yml` and replace `$default-branch` with `main`. The essential part:
 
 ```yaml
 jobs:
@@ -197,7 +198,7 @@ jobs:
 ```
 
 Its other inputs: `os` (runners as JSON, default `["ubuntu-latest"]`), `coverage`, `docs`, `docs-julia-version`
-(default `"1"`), `aisignoff-report`, `aisignoff-version` (empty: the organisation's) and `report-title` (default:
+(default `"1"`), `aisignoff-report`, `aisignoff-version` (empty: `ORG_VERSION`) and `report-title` (default:
 the repository's name). The caller grants `actions: write`, `contents: write`, `statuses: write` and
 `pull-requests: read` for the docs job, as in the template. The check names become `ci / Julia 1.12 - ubuntu-latest`,
 `ci / Documentation` and so on; update the ruleset of `main` if it requires the old ones.
@@ -209,7 +210,7 @@ The docs themselves stay in the package: a page `docs/src/aisignoff.md` with an 
 A package with its own CI adds the report before `make.jl` in its docs job, after a checkout with `fetch-depth: 0`:
 
 ```yaml
-- uses: industrial-math/.github/actions/setup-aisignoff@main   # the organisation's version
+- uses: industrial-math/.github/actions/setup-aisignoff@main   # ORG_VERSION, or the input version
   with:
     cache: restore
 - name: AI signoff report
@@ -280,8 +281,8 @@ touching the workflows. The check names don't change.
   Ubuntu release that GitHub builds Python for, x64 or arm64;
 - no Docker: REUSE installs `reuse` from PyPI (input `reuse-version`) instead of the Docker action;
 - `actions/setup-aisignoff` uses an `aisignoff` already on the runner's `PATH` if it is the version the job asks
-  for (the organisation's `ORG_VERSION`, or the input `aisignoff-version`), and skips Python and PyPI. On a
-  mismatch the job installs its own, which is slower but gives the same result.
+  for (the input `aisignoff-version`, else the variable `AISIGNOFF_VERSION`, else `ORG_VERSION`), and skips Python
+  and PyPI. On a mismatch the job installs its own, which is slower but gives the same result.
 
 **Only for private repositories.** A runner runs whatever steps a job sends it, and `runs-on` is no access
 control. In a public repository, anyone can open a pull request from a fork that changes the caller workflow to

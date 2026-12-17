@@ -5,8 +5,9 @@
 #   docs  after the tests: the aisignoff report at docs/src/assets/aisignoff.html (the page "AI Signoff Report",
 #         docs/src/aisignoff.md; see SETUP.md, "Julia packages"), then docs/make.jl, whose deploydocs publishes
 #         the docs on pushes to main and tags
-# aisignoff is the organisation's version (actions/setup-aisignoff), unless the input aisignoff-version sets one, so
-# raising ORG_VERSION updates the report of every package. The report never fails the docs.
+# aisignoff is ORG_VERSION of actions/setup-aisignoff, unless the input aisignoff-version sets one (the variable
+# AISIGNOFF_VERSION isn't read here), so raising ORG_VERSION updates the report of every package. The report never
+# fails the docs.
 name: Julia CI
 
 on:
@@ -41,7 +42,7 @@ on:
         type: boolean
         default: true
       aisignoff-version:
-        description: Release of aisignoff for the report; empty (the default) is the organisation's version
+        description: Release of aisignoff for the report; empty (the default) is ORG_VERSION of actions/setup-aisignoff
         type: string
         default: ""
       report-title:
