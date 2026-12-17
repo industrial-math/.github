@@ -7,14 +7,14 @@ This repository (`industrial-math/.github`) holds everything that applies to the
 | `profile/README.md` | Organisation front page on GitHub |
 | `.github/CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` | Default community files for every repository without its own |
 | `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/` | Default PR and issue templates |
-| `.github/workflows/pr-signoff.yml` | Reusable workflow *PR-signoff*: checks the AI declaration of a PR with aisignoff, sets labels |
+| `.github/workflows/pr-signoff.yml` | Reusable workflow *PR-signoff*: checks a PR with aisignoff (the declaration, and changes of protected files), sets labels |
 | `.github/workflows/signoff-badges.yml` | Reusable workflow *Signoff-Badges*: publishes the README badges of the PR declarations |
 | `.github/workflows/file-signoff.yml` | Reusable workflow *File-signoff*: file-level declarations with aisignoff (lint + badges) |
 | `.github/workflows/julia-ci.yml` | Reusable workflow *Julia CI*: tests and Documenter docs of a Julia package, with the signoff report (see [below](#julia-packages-documenter)) |
 | `.github/ISSUE_TEMPLATE/signoff-request.yml` | The issue form *Signoff: declare or attest files*, which IMGAgent turns into a `SIGNOFF.toml` pull request |
 | `.github/workflows/zensical-docs.yml` | Reusable workflow *Zensical docs*: builds `docs/` with Zensical, adds the signoff report, and publishes it on GitHub Pages (see [below](#documentation-sites-zensical)) |
 | `.github/workflows/reuse.yml`, `citation.yml`, `links.yml` | Reusable workflows *REUSE*, *Citation* and *Links* (see [Other checks](#other-checks)) |
-| `actions/setup-aisignoff/` | Installs aisignoff at the **organisation's version** (set there, in one place) and keeps its blame cache; used by every workflow above, and by a repository's own steps |
+| `actions/setup-aisignoff/` | Installs aisignoff at the **organisation's version** (the variable `AISIGNOFF_VERSION`; its fallback is set there) and keeps its blame cache; used by every workflow above, and by a repository's own steps |
 | `actions/publish-badges/` | Commits badge files to a repository's `badges` branch (File-signoff, Signoff-Badges) |
 | `.github/workflows/pr-signoff-check.yml`, `file-signoff-check.yml`, `reuse-check.yml`, `SIGNOFF.toml` | This repository's own checks, with the reusable workflows above |
 | `.github/workflows/workflow-lint.yml`, `.github/zizmor.yml`, `.github/dependabot.yml` | Checks of this repository's workflows (actionlint, zizmor), and Dependabot for their action versions |
@@ -37,7 +37,8 @@ This repository must be **public** for the defaults and the reusable workflows t
    - default merge commit message: **"Pull request title and description"**. This puts the ticked declaration questions into the merge commit on `main`, where the badges read them. Merge on GitHub, not locally: a local merge doesn't carry the description.
 3. **Protect `main`** (*Settings → Rules → Rulesets*, or *Branches → Branch protection*):
    - require a pull request before merging,
-   - require the status check **`pr-signoff / check`**.
+   - require the status check **`pr-signoff / check`**,
+   - optionally require **`pr-signoff / protection`** too, in a ruleset of its own (see [The two checks](#the-two-checks-and-who-may-bypass-protection)).
 
    You don't need to require approvals; as the only maintainer you couldn't approve your own PRs.
    A private repository needs GitHub Team for this (see [Private repositories](#private-repositories)).
@@ -54,33 +55,62 @@ The three dynamic badges show "no declarations yet" until the first declared PR 
 
 ## What PR-signoff checks
 
-*PR-signoff* is aisignoff's check of a pull request before the merge (`aisignoff lint --declare-from`, pinned by
-the input `aisignoff-version`): one parser and one set of rules for the PR template, the merge commit and
-`SIGNOFF.toml`.
+*PR-signoff* is aisignoff's check of a pull request before the merge (`aisignoff check-pr`, at the organisation's
+version or the one in the input `aisignoff-version`; 0.60 or later): one parser and one set of rules for the PR
+template, the merge commit and `SIGNOFF.toml`. It runs once per pull request and gives two results, each a check.
 
-- **Every repository:** the ticked AI declaration must be complete on its own: the levels, the models (G1–G3),
-  the reviewing model (A1–A3), the line `AI-Review-Findings:` (A1–A3;
-  any severity passes), the review report (A2, A3) and the responsible human (the author, or
-  `Responsible person: @login` for PRs opened by bots). In a repository without `SIGNOFF.toml`, that's all it checks.
-- **With `SIGNOFF.toml`:** also every file, and with `[history]` every line, of GitHub's merge preview, with the
-  gate's rules of the base branch, so a PR can't lower the bar for itself. With aisignoff 0.50 or later the PR has to contain the base branch's current tip: when the base moved, the check
-  fails and asks to merge or rebase it in (a review of a file that both changed is then recorded again; the other
-  reviews stay). Turn on *Require branches to be up to date before merging* so the check runs again after each sync. A PR that changes `exclude`, `[history]` or
-  `[review] dir`, the entries of `.git-blame-ignore-revs` (or removes `SIGNOFF.toml`) fails, also for maintainers: they
-  commit such changes to `main` directly (with `undeclared = "error"`, give the commit message "Key: value" lines, such
-  as `AI-Generation: G0`). A repository can instead let PR authors with some permissions make them, with the input
-  `allow-protected-change` (for example `admin,maintain`; aisignoff 0.30 or later): the job summary then says that the
-  PR changes them. The permission is the PR author's, so anyone who can push to that PR's branch can add such a change.
+### The two checks, and who may bypass Protection
+
+| Check | Asks | Red means |
+|---|---|---|
+| **`pr-signoff / check`** (Candidate) | Is what the pull request proposes valid: the declaration, the files and lines, the review records, the gate's rules? | Something has to be fixed in the pull request |
+| **`pr-signoff / protection`** (Protection) | Does it leave the protected files alone? | A maintainer decides whether the change is wanted. It says nothing about the declaration |
+
+With `[history]` before or after the change, the protected files are `SIGNOFF.toml` (all of it, also comments and
+annotations), `.github/aisignoff-gate.toml`, `.git-blame-ignore-revs` (and the file `[history]` names instead),
+`.github/workflows`, `.github/actions` and `CODEOWNERS`. Without `[history]` Protection doesn't apply and is green.
+It is also red when it couldn't compare, for example while the pull request still has to take the base branch in.
+
+A repository requires both checks, or only `pr-signoff / check`. Then Protection is a hint: **whoever can merge can
+also change the protected files**, and lower gate rules count for the pull request that lowers them. The maintainer
+first requires `pr-signoff / protection` on their own repositories only. The third job, `pr-signoff / evaluate`, only
+computes the results: don't require it.
+
+To let maintainers, and nobody else, merge protected changes, use **two rulesets** for `main` (*Settings → Rules →
+Rulesets*), because a bypass always covers a whole ruleset:
+
+1. the ruleset that requires a pull request and `pr-signoff / check`, as it is today;
+2. a second one that has only *Require status checks to pass* with `pr-signoff / protection`, and in its *Bypass list*
+   the role *Repository admin* (or *Maintain*, or a team) with **For pull requests only**.
+
+A maintainer then merges a protected change with the bypass on the pull request page. Candidate still has to pass,
+unless the first ruleset lets them bypass it too.
+The input `allow-protected-change`, which did this by the PR author's permission, is ignored since aisignoff 0.61:
+remove it from the caller.
+
+### What Candidate checks
+
+- **Every repository:** the ticked AI declaration must be complete on its own: generation and human review, the models
+  (G1–G3) and the responsible human (the author, or `Responsible person: @login` for PRs opened by bots). It declares
+  no AI review: that is a record file in the review folder, which Candidate checks with the files. In a repository
+  without `SIGNOFF.toml`, the description is all it checks.
+- **With `SIGNOFF.toml`:** also every file, and with `[history]` every line, of the merge preview, with the gate's
+  rules as the pull request proposes them (Protection reports a change of the rules).
   With this, *File-signoff* on pull requests checks the same files again; keep it for pushes, merge queues and
   badges.
-- The repository callers don't change: the check is still `pr-signoff / check`, triggered by
-  `pull_request_target` (also on `edited`), and still sets the `ai:G*`, `human:H*` and `ai-review:A*` labels.
+- **In every repository, the PR has to contain the base branch's current tip:** when the base moved, both checks fail
+  and ask to merge or rebase it in (a review of a file that both changed is then recorded again; the other reviews
+  stay). Turn on *Require branches to be up to date before merging* so the checks run again after each sync.
+- **Labels:** when Candidate passes, the pull request gets the labels `ai:G*`, `human:H*` and `ai-review:A*`, whatever
+  Protection says. Otherwise it has none of them.
+- The repository callers don't change: the workflow is still triggered by `pull_request_target` (also on `edited`),
+  and `pr-signoff / check` keeps its name.
 
 ## Optional: file-level declarations (aisignoff)
 
 For repositories with results, data or papers, or with casual single-commit uploads:
 
-1. **Once for the organisation:** every workflow installs aisignoff from PyPI through `actions/setup-aisignoff`, at the **organisation's version**, `ORG_VERSION` in [`actions/setup-aisignoff/action.yml`](actions/setup-aisignoff/action.yml). Raise it there to update every repository at once (PR-signoff, File-signoff, Signoff-Badges and the report in the docs alike), after checking the aisignoff changelog for **Breaking** changes; a repository can set the input `aisignoff-version` itself to differ. aisignoff is back on 0.x versions: the order of releases is 0.14, 1.0.0rc1 to 1.0.0rc10, 0.15.0, so 0.15.0 has everything the release candidates had, and "1.0.0rcN or later" in these docs includes 0.15.0 ([Versions](https://www.industrial-mathematics.org/aisignoff/compatibility/#versions)). Pin an exact version; a range such as `>=1.0.0rc6` doesn't include 0.15.0. The action also keeps aisignoff's [blame cache](https://www.industrial-mathematics.org/aisignoff/cache/) between runs, so that a run only blames the commits since the last one on the default branch.
+1. **Once for the organisation:** every workflow installs aisignoff from PyPI through `actions/setup-aisignoff`, at the **organisation's version**: the organisation's Actions variable `AISIGNOFF_VERSION` (*Organisation settings → Secrets and variables → Actions → Variables*), which PR-signoff, File-signoff, Signoff-Badges, Zensical docs and Julia CI read. Where it isn't visible, and in a repository's own steps that don't pass it, the fallback counts: `ORG_VERSION` in [`actions/setup-aisignoff/action.yml`](actions/setup-aisignoff/action.yml), now 0.61.0. Raise both together to update every repository at once, after checking the aisignoff changelog for **Breaking** changes; a repository can set the input `aisignoff-version` itself to differ. aisignoff is back on 0.x versions: the order of releases is 0.14, 1.0.0rc1 to 1.0.0rc10, 0.15.0, so 0.15.0 has everything the release candidates had, and "1.0.0rcN or later" in these docs includes 0.15.0 ([Versions](https://www.industrial-mathematics.org/aisignoff/compatibility/#versions)). Pin an exact version; a range such as `>=1.0.0rc6` doesn't include 0.15.0. The action also keeps aisignoff's [blame cache](https://www.industrial-mathematics.org/aisignoff/cache/) between runs, so that a run only blames the commits since the last one on the default branch.
 2. **Per repository:** add the **File-signoff** workflow (*Actions → New workflow*), and `SIGNOFF.toml`: write `@IMGAgent signoff` in an issue to have it set up, or run `aisignoff init …` and `aisignoff annotate …` yourself. It runs `aisignoff lint` on every push, PR and merge queue run, and on pushes to `main` it publishes the badges:
 
 ```markdown
@@ -151,10 +181,10 @@ and publish it with the reusable workflow *Zensical docs*:
 
 The report is a page of the Documenter docs, built by the package's CI. The reusable workflow **Julia CI**
 (`julia-ci.yml`) is that whole CI: tests on every Julia version of the matrix, coverage to Codecov, and the docs
-with the report at the organisation's aisignoff version, so raising `ORG_VERSION` updates every package's report and
-the package's `CI.yml` never changes. Pick **Julia CI** under *Actions → New workflow*, or copy
-[`workflow-templates/julia-ci.yml`](workflow-templates/julia-ci.yml) over `.github/workflows/CI.yml` and replace
-`$default-branch` with `main`. The essential part:
+with the report at the organisation's version (the variable `AISIGNOFF_VERSION`), so raising the variable updates
+every package's report and the package's `CI.yml` never changes. Pick **Julia CI** under
+*Actions → New workflow*, or copy [`workflow-templates/julia-ci.yml`](workflow-templates/julia-ci.yml) over
+`.github/workflows/CI.yml` and replace `$default-branch` with `main`. The essential part:
 
 ```yaml
 jobs:
@@ -168,8 +198,8 @@ jobs:
 ```
 
 Its other inputs: `os` (runners as JSON, default `["ubuntu-latest"]`), `coverage`, `docs`, `docs-julia-version`
-(default `"1"`), `aisignoff-report`, `aisignoff-version` (empty: the organisation's) and `report-title` (default:
-the repository's name). The caller grants `actions: write`, `contents: write`, `statuses: write` and
+(default `"1"`), `aisignoff-report`, `aisignoff-version` (empty: the organisation's version) and `report-title`
+(default: the repository's name). The caller grants `actions: write`, `contents: write`, `statuses: write` and
 `pull-requests: read` for the docs job, as in the template. The check names become `ci / Julia 1.12 - ubuntu-latest`,
 `ci / Documentation` and so on; update the ruleset of `main` if it requires the old ones.
 
@@ -180,7 +210,7 @@ The docs themselves stay in the package: a page `docs/src/aisignoff.md` with an 
 A package with its own CI adds the report before `make.jl` in its docs job, after a checkout with `fetch-depth: 0`:
 
 ```yaml
-- uses: industrial-math/.github/actions/setup-aisignoff@main   # the organisation's version
+- uses: industrial-math/.github/actions/setup-aisignoff@main   # ORG_VERSION, or the input version
   with:
     cache: restore
 - name: AI signoff report
@@ -209,7 +239,7 @@ PR-signoff.
 Everything works in a private repository, with three differences:
 
 - **No required checks on GitHub Free.** GitHub doesn't enforce branch protection or rulesets in a private
-  repository of an organisation on GitHub Free, so `pr-signoff / check` and `file-signoff / lint` still run and show red or green,
+  repository of an organisation on GitHub Free, so the checks of *PR-signoff* and *File-signoff* still run and show red or green,
   but can't block a merge (section 2, step 3). That needs GitHub Team, which academic organisations get free
   through GitHub Education.
 - **No GitHub Pages on GitHub Free**, so no *Zensical docs* site and no report on it; the report is still the
@@ -251,8 +281,8 @@ touching the workflows. The check names don't change.
   Ubuntu release that GitHub builds Python for, x64 or arm64;
 - no Docker: REUSE installs `reuse` from PyPI (input `reuse-version`) instead of the Docker action;
 - `actions/setup-aisignoff` uses an `aisignoff` already on the runner's `PATH` if it is the version the job asks
-  for (the organisation's `ORG_VERSION`, or the input `aisignoff-version`), and skips Python and PyPI. On a
-  mismatch the job installs its own, which is slower but gives the same result.
+  for (the input `aisignoff-version`, else the variable `AISIGNOFF_VERSION`, else `ORG_VERSION`), and skips Python
+  and PyPI. On a mismatch the job installs its own, which is slower but gives the same result.
 
 **Only for private repositories.** A runner runs whatever steps a job sends it, and `runs-on` is no access
 control. In a public repository, anyone can open a pull request from a fork that changes the caller workflow to
@@ -277,8 +307,9 @@ min-human = "H2"
 min-ai = "A1"
 ```
 
-The PR check reads the gate's rules from the **base branch**, so a pull request can't lower the bar for itself; `lint`
-of `main` never applies them to what has landed. See "The gate" in the aisignoff documentation.
+The PR check applies the rules **as the pull request proposes them**. So that a pull request can't lower the bar for
+itself unnoticed, a change of the gate file turns `pr-signoff / protection` red: require that check where it matters
+([above](#the-two-checks-and-who-may-bypass-protection)). `lint` of `main` never applies the rules to what has landed. See "The gate" in the aisignoff documentation.
 
 ## Repositories on older formats
 
@@ -294,6 +325,7 @@ the check of a pull request reads `SIGNOFF.toml` of `main`, which it can't load 
 feature branch ──(anything goes)──► PR into main
                                      │  template asks for the declaration
                                      │  "pr-signoff / check" validates it with aisignoff, sets ai:G* / human:H* / ai-review:A* labels
+                                     │  "pr-signoff / protection" reports changes of protected files
                                      ▼
                               merge commit ──► "title and description" on main, with the ticks
                                                  │
@@ -302,7 +334,7 @@ feature branch ──(anything goes)──► PR into main
 ```
 
 - The declaration is only enforced for PRs into `main`. Commits on other branches are not checked. Draft PRs are checked too, so problems show up early, but only the state at merge counts.
-- PRs opened by dependency update bots (Dependabot, and CompatHelper as `github-actions[bot]` from its branches `compathelper/*`) skip the check. Other bots, AI agents and other PRs of `github-actions[bot]` don't.
+- PRs opened by dependency update bots (Dependabot, and CompatHelper as `github-actions[bot]` from its branches `compathelper/*`) skip both checks, also when they change workflow files. Other bots, AI agents and other PRs of `github-actions[bot]` don't.
 - Commits from before the policy have no declaration and are not counted in the badges. Commits declared with the trailer lines of earlier templates still count.
 
 ## Forgejo mirrors

@@ -1,5 +1,5 @@
 {
   "name": "PR-signoff",
-  "description": "Checks the AI declaration (G0–G3, H0–H3, A0–A3) ticked in pull requests into the default branch and labels them.",
+  "description": "Checks the AI declaration (G0–G3, H0–H3, A0–A3) ticked in pull requests into the default branch, labels them, and reports changes of protected files.",
   "iconName": "octicon shield-check"
 }

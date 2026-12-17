@@ -1,31 +1,33 @@
-# Reusable workflow: checks the AI declaration of a pull request with aisignoff and sets labels.
-# Called from each repository (see workflow-templates/pr-signoff.yml).
+# Reusable workflow: checks a pull request with aisignoff, as two separate results, and sets labels.
+# Called from each repository (see workflow-templates/pr-signoff.yml). Needs aisignoff 0.60 or later.
 #
-# "aisignoff lint --declare-from" reads the ticked questions of the PR template (or "Key: value" lines)
-# exactly as the merge commit's message will be read, and checks (see CONTRIBUTING.md and the aisignoff
-# documentation, "Checking the pull request description"):
-#   - the description on its own: G0-G3 (one), the highest ticked H0-H3, the highest ticked
-#     A0-A3 (none: A0), the models for G1-G3, the reviewing model for A1-A3 (for A2 and A3 a model that didn't
-#     write the change)
-#   - for A1, A2 and A3: the line "AI-Review-Findings:" (none or a severity; any severity passes, reports show it as
-#     the findings level F0-F3); for A2 and A3 also the review report named in the box (a file the PR adds or
-#     changes, or a link; not read)
-#   - the responsible human: the PR author, or the "Responsible person: @login" line for PRs opened by bots
-#   - the gate's rules (the organisation's aisignoff/gate.toml and the repository's .github/aisignoff-gate.toml)
-#   - in repositories with SIGNOFF.toml, every file and (with [history]) every line of the merged result
-#   - (aisignoff 0.50 or later) that the pull request contains the base branch's current tip, so that the tree
-#     that is checked is the tree that lands: otherwise the check asks to merge or rebase the base branch in
-#   - that the PR doesn't change exclude, [history] or [review] dir of SIGNOFF.toml, or the entries of
-#     .git-blame-ignore-revs: such changes are committed to main directly. A repository can let PR authors with
-#     some permissions change them (input allow-protected-change, aisignoff 0.30 or later)
+# "aisignoff check-pr" runs once, in the job "evaluate", and gives both results. Two small jobs report them, so that
+# a ruleset can require each on its own:
+#   pr-signoff / check        Candidate: is what the pull request proposes valid?
+#     - the description on its own, read exactly as the merge commit's message will be read: G0-G3 (one), the highest
+#       ticked H0-H3, the models for G1-G3, and the responsible human: the PR author, or the "Responsible person:
+#       @login" line for PRs opened by bots. It declares no AI review: those are record files in the review folder
+#     - in repositories with SIGNOFF.toml, every file and (with [history]) every line of the merged result, and the
+#       change's own review records
+#     - the gate's rules (the organisation's aisignoff/gate.toml and the repository's .github/aisignoff-gate.toml), as
+#       the pull request proposes them: a change of the rules is Protection's to report
+#     - that the pull request contains the base branch's current tip, so that the tree that is checked is the tree
+#       that lands: otherwise the check asks to merge or rebase the base branch in
+#   pr-signoff / protection   Protection: does it change what the maintainers may want to decide themselves? With
+#     [history], before or after the change: SIGNOFF.toml (all of it), .github/aisignoff-gate.toml, the blame ignore
+#     files, .github/workflows, .github/actions and CODEOWNERS. Red means "a maintainer decides", not "invalid". It is
+#     also red when the two couldn't be compared, for example while the base branch has to be taken in first
+# A repository requires both, or only "check"; don't require "evaluate". Who may merge a protected change is decided by
+# the bypass list of the ruleset that requires "protection" (see SETUP.md), not by this workflow: since aisignoff 0.61
+# the input allow-protected-change is ignored.
 # The declaration travels into git through the merge commit, whose message is the PR title and
 # description (see SETUP.md); the "Signoff-Badges" workflow reads it from there.
 #
 # Security: runs on pull_request_target so it can label PRs from forks. It checks out the base branch without
-# credentials, merges the pull request's head into it (the merge preview) and only reads the result: aisignoff is installed from PyPI (actions/setup-aisignoff
-# of this repository, never the pull request's) and runs no code of the repository. The fetch of the pull
-# request's head gets the job's token for that one command (a private repository refuses an anonymous fetch);
-# the checkout never stores it.
+# credentials, merges the pull request's head into it (the merge preview) and only reads the result: aisignoff is
+# installed from PyPI (actions/setup-aisignoff of this repository, never the pull request's) and runs no code of the
+# repository. The fetches of the pull request's head and of the base branch get the job's token for that one command (a
+# private repository refuses an anonymous fetch); the checkout never stores it.
 name: PR-signoff
 
 on:
@@ -37,15 +39,14 @@ on:
         default: ""
       allow-protected-change:
         description: >-
-          Repository permissions of PR authors who may change exclude, [history] or [review] dir of SIGNOFF.toml, or
-          .git-blame-ignore-revs, in a pull request, comma-separated (admin, maintain, write); "" (the default):
-          nobody, such changes are committed to main directly. The permission is the PR author's, not of whoever
-          pushed to its branch. Needs aisignoff 0.30 or later.
+          Ignored since aisignoff 0.61, and kept so that callers that set it still run: remove it. The result
+          "protection" reports protected changes, and the bypass list of the ruleset that requires it says who may
+          merge them. See SETUP.md, "What PR-signoff checks".
         type: string
         default: ""
       runs-on:
         description: >-
-          Runner for the job: a label such as ubuntu-latest (the default) or private-runner (the
+          Runner for the jobs: a label such as ubuntu-latest (the default) or private-runner (the
           organisation's self-hosted runner, for private repositories only), or JSON for several labels or a
           runner group, e.g. ["self-hosted", "linux"]; empty is ubuntu-latest.
           Why only private: pull_request_target runs fork pull requests without the approval for outside
@@ -54,11 +55,11 @@ on:
         default: ubuntu-latest
 
 jobs:
-  check:
+  evaluate:
     # Dependency update bots are exempt: Dependabot, and CompatHelper (github-actions[bot] on its branches
-    # compathelper/*). A skipped required check counts as passed, so nothing else is: not other bots and AI
-    # agents, and not other pull requests of github-actions[bot], which any workflow of the repository can
-    # open.
+    # compathelper/*). The two result jobs are then skipped too, and a skipped required check counts as passed, so
+    # nothing else is: not other bots and AI agents, and not other pull requests of github-actions[bot], which any
+    # workflow of the repository can open.
     if: >-
       ${{ github.event.pull_request.user.login != 'dependabot[bot]' &&
           !(github.event.pull_request.user.login == 'github-actions[bot]' &&
@@ -68,6 +69,9 @@ jobs:
       contents: read
       pull-requests: write
       issues: write
+    outputs:
+      candidate: ${{ steps.check.outputs.candidate }}
+      protection: ${{ steps.check.outputs.protection }}
     steps:
       # The merge preview, built here rather than read from refs/pull/N/merge: GitHub rebuilds that ref lazily, so
       # right after a stacked pull request is retargeted (its base landed), it still merges into the old base, which
@@ -101,8 +105,10 @@ jobs:
         run: |
           # A fork's code under pull_request_target: safe here, since nothing of it runs. aisignoff comes from
           # PyPI (the next step, from this workflow's own action) and only reads the files and git history.
+          # The results belong to the commit of this event, and the description of this event goes with it.
           if [ "$(git rev-parse refs/remotes/pull/head)" != "$HEAD_SHA" ]; then
-            echo "::notice::the pull request's head moved since this event; the next run checks it"
+            echo "::error::the pull request's head moved since this event: the run of its new head checks it"
+            exit 1
           fi
           # Detached: the preview must not be built on the checked-out default branch, or aisignoff would read that
           # branch as the target and take the preview for its tip ("the target moved").
@@ -119,30 +125,10 @@ jobs:
           version: ${{ inputs.aisignoff-version || vars.AISIGNOFF_VERSION }}
           cache: restore
 
-      - name: May the author change the rules?
-        id: author
-        uses: actions/github-script@v9
-        env:
-          ALLOWED: ${{ inputs.allow-protected-change }}
-        with:
-          script: |
-            const allowed = (process.env.ALLOWED || '').split(',').map(s => s.trim()).filter(Boolean);
-            const pr = context.payload.pull_request;
-            let role = 'none';
-            if (pr.user.type !== 'Bot') {
-              try {
-                role = (await github.rest.repos.getCollaboratorPermissionLevel({
-                  ...context.repo, username: pr.user.login })).data.role_name;
-              } catch (e) {
-                if (e.status !== 404) throw e;
-              }
-            }
-            core.setOutput('allow', allowed.includes(role) ? 'true' : 'false');
-
-      # aisignoff 0.50 and later check the pull request against the target tip as it is now: the preview must have
-      # the target and the topic as its parents, in that order, and the topic's tree. The target is fetched again
-      # here, right before the check, so a target that moved since the checkout makes the check ask for a sync. The
-      # token is given to this one command only, as above.
+      # The pull request is checked against the target tip as it is now: the preview must have the target and the
+      # topic as its parents, in that order, and the topic's tree. The target is fetched again here, right before the
+      # check, so a target that moved since the checkout makes the check ask for a sync. The token is given to this
+      # one command only, as above.
       - name: Fetch the current target tip
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
@@ -155,46 +141,68 @@ jobs:
             git fetch --no-tags --quiet origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF" \
               "+refs/heads/$BASE_REF:refs/heads/$BASE_REF"   # the local branch too: aisignoff reads the target from it
 
-      - name: Check the declaration
+      # One run gives both results, so they are about the same commits and the same description. This job succeeds when
+      # there are results, whatever they are: the jobs below turn each into a check of its own.
+      - name: Evaluate the pull request
+        id: check
         env:
-          DESCRIPTION: ${{ github.event.pull_request.body }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
+          GIT_HOST: github   # whose workflow folder Protection covers: .github
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
-          ALLOW: ${{ steps.author.outputs.allow }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # reads the organisation's gate
         run: |
-          printf '%s\n' "$DESCRIPTION" > "$RUNNER_TEMP/description.md"
-          if aisignoff lint --help | grep -q -e --preview-topic; then
-            # aisignoff 0.50 or later: the target tip as fetched just now, and the topic (the pull request's head)
-            # named independently of the preview. A preview built on an older target, or whose tree isn't the
-            # topic's, fails with the request to take the target in.
-            args=(--declare-from "$RUNNER_TEMP/description.md" --author "$AUTHOR"
-                  --base "origin/$BASE_REF" --preview-topic refs/remotes/pull/head)
-          else
-            # an older release (remove this branch when the organisation's version is 0.50 or later):
-            # HEAD^1 is the merge preview's first parent, the base branch as it was merged
-            args=(--declare-from "$RUNNER_TEMP/description.md" --author "$AUTHOR" --base HEAD^1)
+          # 0.60.0 is the first release whose check-pr takes these arguments: say so, rather than fail every check
+          version="$(aisignoff --version)"; version="${version#aisignoff }"
+          if [ "$(printf '%s\n' 0.60.0 "$version" | sort -V | head -n 1)" != 0.60.0 ]; then
+            echo "::error::aisignoff $version is too old for this workflow, which needs 0.60.0 or later: set the" \
+              "input aisignoff-version, or the organisation's variable AISIGNOFF_VERSION"
+            exit 1
           fi
-          aisignoff report --json "${args[@]}" > "$RUNNER_TEMP/report.json" 2> "$RUNNER_TEMP/report.err" || true
-          if [ "$ALLOW" = true ]; then args+=(--allow-protected-change); fi
-          set +e
-          aisignoff lint "${args[@]}" > "$RUNNER_TEMP/lint.txt" 2>&1
-          status=$?
-          set -e
-          cat "$RUNNER_TEMP/lint.txt"
-          {
-            echo '### AI declaration'
-            echo '```'
-            cat "$RUNNER_TEMP/lint.txt"
-            echo '```'
-            echo 'See CONTRIBUTING.md, section "AI-assisted contributions".'
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "status=$status" >> "$GITHUB_ENV"
-          exit "$status"
+          # from the event's file: the exact text, and no limit on the length of an environment variable
+          jq -j '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/description.md"
+          # The topic is the head that the event names, never the checkout: HEAD is the preview, and the check verifies
+          # that it is one of exactly this target and this topic. Full hashes, as a tag could have a branch's name.
+          base="$(git rev-parse --verify "refs/remotes/origin/$BASE_REF^{commit}")"
+          status=0
+          aisignoff check-pr --base "$base" --landing-branch "refs/heads/$BASE_REF" \
+            --topic "$HEAD_SHA" --preview-topic "$HEAD_SHA" \
+            --declare-from "$RUNNER_TEMP/description.md" --author "$AUTHOR" --pr-number "$NUMBER" \
+            > "$RUNNER_TEMP/proposal.json" 2> "$RUNNER_TEMP/proposal.err" || status=$?
+          # the exit code is Candidate's; anything else (a crash, no JSON) is no result
+          if ! jq -e --argjson status "$status" '.candidate.status == $status and
+                ([.candidate.status, .protection.status] | all(. == 0 or . == 1 or . == 2))' \
+              "$RUNNER_TEMP/proposal.json" > /dev/null; then
+            cat "$RUNNER_TEMP/proposal.err" "$RUNNER_TEMP/proposal.json"
+            echo "::error::aisignoff check-pr gave no usable result (exit code $status)"
+            exit 1
+          fi
+          jq -r '"candidate=\(.candidate.status)", "protection=\(.protection.status)"' \
+            "$RUNNER_TEMP/proposal.json" >> "$GITHUB_OUTPUT"
+
+      # Not in the step above: this prints text of the pull request, which must not be able to set that step's outputs.
+      - name: Show the results
+        run: |
+          jq -r '
+            def word: if . == 0 then "passed" elif . == 1 then "failed" else "could not be checked" end;
+            def block: "```", (if . == "" then "(nothing to report)" else . end), "```";
+            "### Candidate (`check`): \(.candidate.status | word)",
+            (.candidate.output | block),
+            "### Protection (`protection`): " + (if .protection.status == 1 then "protected files change"
+              elif .protection.applicable == false then "does not apply (no `[history]`)"
+              else .protection.status | word end),
+            (.protection.output | block),
+            (if .protection.status == 1 then "These files are for the maintainers to decide on: where `protection`" +
+              " is required, someone on the bypass list of its ruleset merges the pull request." else empty end),
+            "See CONTRIBUTING.md, section \"AI-assisted contributions\"."
+          ' "$RUNNER_TEMP/proposal.json" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Set labels
         if: ${{ !cancelled() }}
         uses: actions/github-script@v9
+        env:
+          CANDIDATE: ${{ steps.check.outputs.candidate }}
         with:
           script: |
             const fs = require('fs');
@@ -205,9 +213,12 @@ jobs:
               .data.map(l => l.name);
             let pr = null;
             try {
-              pr = JSON.parse(fs.readFileSync(`${process.env.RUNNER_TEMP}/report.json`, 'utf8')).pull_request;
+              const result = JSON.parse(fs.readFileSync(`${process.env.RUNNER_TEMP}/proposal.json`, 'utf8'));
+              pr = result.candidate.report.pull_request;
             } catch (e) { /* no report: no labels */ }
-            const valid = process.env.status === '0' && pr && pr.applies;
+            // a refused claim is in the report too: only a valid Candidate is labelled, whatever Protection says.
+            // "applies" is only in the reports of older releases (0.60): where it is missing, the status alone decides
+            const valid = process.env.CANDIDATE === '0' && pr && pr.applies !== false;
             const levels = valid ? [pr['AI-Generation'], pr['Human-Review'], pr['AI-Review']] : [];
             const wanted = valid && levels.every(l => /^[GHA][0-3]$/.test(l))
               ? [`ai:${levels[0]}`, `human:${levels[1]}`, `ai-review:${levels[2]}`] : [];
@@ -236,3 +247,47 @@ jobs:
               await github.rest.issues.removeLabel({ owner, repo, issue_number, name });
             }
             if (wanted.length) await github.rest.issues.addLabels({ owner, repo, issue_number, labels: wanted });
+
+  # The two results. always(): a required check that is skipped counts as passed, so these run, and fail, also when the
+  # evaluation failed or was cancelled. They are skipped only with it, for the exempt bots.
+  check:
+    needs: evaluate
+    if: ${{ always() && needs.evaluate.result != 'skipped' }}
+    runs-on: ${{ (startsWith(inputs.runs-on, '[') || startsWith(inputs.runs-on, '{')) && fromJSON(inputs.runs-on) || inputs.runs-on || 'ubuntu-latest' }}
+    permissions: {}
+    steps:
+      - name: Candidate
+        env:
+          EVALUATION: ${{ needs.evaluate.result }}
+          STATUS: ${{ needs.evaluate.outputs.candidate }}
+        run: |
+          if [ "$EVALUATION" != success ]; then
+            echo "::error::the evaluation did not finish ($EVALUATION): see the job evaluate"
+            exit 1
+          fi
+          case "$STATUS" in
+            0) echo "The pull request's declaration is valid." ;;
+            1) echo "::error::not valid as it is: the summary of this run says what to change"; exit 1 ;;
+            *) echo "::error::the pull request could not be checked: the summary of this run says why"; exit 1 ;;
+          esac
+
+  protection:
+    needs: evaluate
+    if: ${{ always() && needs.evaluate.result != 'skipped' }}
+    runs-on: ${{ (startsWith(inputs.runs-on, '[') || startsWith(inputs.runs-on, '{')) && fromJSON(inputs.runs-on) || inputs.runs-on || 'ubuntu-latest' }}
+    permissions: {}
+    steps:
+      - name: Protection
+        env:
+          EVALUATION: ${{ needs.evaluate.result }}
+          STATUS: ${{ needs.evaluate.outputs.protection }}
+        run: |
+          if [ "$EVALUATION" != success ]; then
+            echo "::error::the evaluation did not finish ($EVALUATION): see the job evaluate"
+            exit 1
+          fi
+          case "$STATUS" in
+            0) echo "No protected file changes, or the repository has none (no [history])." ;;
+            1) echo "::error::protected files change (listed in the summary of this run): a maintainer decides"; exit 1 ;;
+            *) echo "::error::protected changes could not be determined: the summary of this run says why"; exit 1 ;;
+          esac

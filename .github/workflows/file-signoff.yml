@@ -7,7 +7,8 @@
 # A repository without SIGNOFF.toml is skipped with a warning: set it up with IMGAgent or "aisignoff init".
 # The report as a website belongs in the repository's documentation: the Zensical docs workflow adds it to the
 # site, and a Julia package writes it into its Documenter docs (see SETUP.md).
-# aisignoff's version is the organisation's (actions/setup-aisignoff), unless the input aisignoff-version sets one.
+# aisignoff's version is the organisation's (the variable AISIGNOFF_VERSION), unless the input aisignoff-version
+# sets one.
 # Called from each repository (see workflow-templates/file-signoff.yml).
 name: File-signoff
 

@@ -5,8 +5,8 @@
 #   docs  after the tests: the aisignoff report at docs/src/assets/aisignoff.html (the page "AI Signoff Report",
 #         docs/src/aisignoff.md; see SETUP.md, "Julia packages"), then docs/make.jl, whose deploydocs publishes
 #         the docs on pushes to main and tags
-# aisignoff is the organisation's version (actions/setup-aisignoff), unless the input aisignoff-version sets one, so
-# raising ORG_VERSION updates the report of every package. The report never fails the docs.
+# aisignoff's version is the organisation's (the variable AISIGNOFF_VERSION), unless the input aisignoff-version
+# sets one, so raising the variable updates the report of every package. The report never fails the docs.
 name: Julia CI
 
 on:
@@ -117,7 +117,7 @@ jobs:
         id: aisignoff
         continue-on-error: true
         with:
-          version: ${{ inputs.aisignoff-version }}
+          version: ${{ inputs.aisignoff-version || vars.AISIGNOFF_VERSION }}
           # only pushes write the blame cache, the one every other run starts from
           cache: ${{ github.event_name == 'push' && 'true' || 'restore' }}
       - name: AI signoff report
