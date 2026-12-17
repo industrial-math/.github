@@ -1,6 +1,7 @@
 name: PR-signoff
 
-# This repository's own check of the AI declaration in each pull request, with the reusable workflow next to it.
+# This repository's own checks of each pull request (the AI declaration, and changes of protected files), with the
+# reusable workflow next to it.
 on:
   pull_request_target:  # zizmor: ignore[dangerous-triggers] labels PRs from forks; runs no PR code (pr-signoff.yml)
     branches: [main]

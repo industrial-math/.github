@@ -7,7 +7,7 @@ This repository (`industrial-math/.github`) holds everything that applies to the
 | `profile/README.md` | Organisation front page on GitHub |
 | `.github/CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` | Default community files for every repository without its own |
 | `.github/PULL_REQUEST_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/` | Default PR and issue templates |
-| `.github/workflows/pr-signoff.yml` | Reusable workflow *PR-signoff*: checks the AI declaration of a PR with aisignoff, sets labels |
+| `.github/workflows/pr-signoff.yml` | Reusable workflow *PR-signoff*: checks a PR with aisignoff (the declaration, and changes of protected files), sets labels |
 | `.github/workflows/signoff-badges.yml` | Reusable workflow *Signoff-Badges*: publishes the README badges of the PR declarations |
 | `.github/workflows/file-signoff.yml` | Reusable workflow *File-signoff*: file-level declarations with aisignoff (lint + badges) |
 | `.github/workflows/julia-ci.yml` | Reusable workflow *Julia CI*: tests and Documenter docs of a Julia package, with the signoff report (see [below](#julia-packages-documenter)) |
@@ -37,7 +37,8 @@ This repository must be **public** for the defaults and the reusable workflows t
    - default merge commit message: **"Pull request title and description"**. This puts the ticked declaration questions into the merge commit on `main`, where the badges read them. Merge on GitHub, not locally: a local merge doesn't carry the description.
 3. **Protect `main`** (*Settings → Rules → Rulesets*, or *Branches → Branch protection*):
    - require a pull request before merging,
-   - require the status check **`pr-signoff / check`**.
+   - require the status check **`pr-signoff / check`**,
+   - optionally require **`pr-signoff / protection`** too, in a ruleset of its own (see [The two checks](#the-two-checks-and-who-may-bypass-protection)).
 
    You don't need to require approvals; as the only maintainer you couldn't approve your own PRs.
    A private repository needs GitHub Team for this (see [Private repositories](#private-repositories)).
@@ -54,27 +55,55 @@ The three dynamic badges show "no declarations yet" until the first declared PR 
 
 ## What PR-signoff checks
 
-*PR-signoff* is aisignoff's check of a pull request before the merge (`aisignoff lint --declare-from`, pinned by
-the input `aisignoff-version`): one parser and one set of rules for the PR template, the merge commit and
-`SIGNOFF.toml`.
+*PR-signoff* is aisignoff's check of a pull request before the merge (`aisignoff check-pr`, at the organisation's
+version or the one in the input `aisignoff-version`; 0.60 or later): one parser and one set of rules for the PR
+template, the merge commit and `SIGNOFF.toml`. It runs once per pull request and gives two results, each a check.
 
-- **Every repository:** the ticked AI declaration must be complete on its own: the levels, the models (G1–G3),
-  the reviewing model (A1–A3), the line `AI-Review-Findings:` (A1–A3;
-  any severity passes), the review report (A2, A3) and the responsible human (the author, or
-  `Responsible person: @login` for PRs opened by bots). In a repository without `SIGNOFF.toml`, that's all it checks.
-- **With `SIGNOFF.toml`:** also every file, and with `[history]` every line, of GitHub's merge preview, with the
-  gate's rules of the base branch, so a PR can't lower the bar for itself. With aisignoff 0.50 or later the PR has to contain the base branch's current tip: when the base moved, the check
-  fails and asks to merge or rebase it in (a review of a file that both changed is then recorded again; the other
-  reviews stay). Turn on *Require branches to be up to date before merging* so the check runs again after each sync. A PR that changes `exclude`, `[history]` or
-  `[review] dir`, the entries of `.git-blame-ignore-revs` (or removes `SIGNOFF.toml`) fails, also for maintainers: they
-  commit such changes to `main` directly (with `undeclared = "error"`, give the commit message "Key: value" lines, such
-  as `AI-Generation: G0`). A repository can instead let PR authors with some permissions make them, with the input
-  `allow-protected-change` (for example `admin,maintain`; aisignoff 0.30 or later): the job summary then says that the
-  PR changes them. The permission is the PR author's, so anyone who can push to that PR's branch can add such a change.
+### The two checks, and who may bypass Protection
+
+| Check | Asks | Red means |
+|---|---|---|
+| **`pr-signoff / check`** (Candidate) | Is what the pull request proposes valid: the declaration, the files and lines, the review records, the gate's rules? | Something has to be fixed in the pull request |
+| **`pr-signoff / protection`** (Protection) | Does it leave the protected files alone? | A maintainer decides whether the change is wanted. It says nothing about the declaration |
+
+With `[history]` before or after the change, the protected files are `SIGNOFF.toml` (all of it, also comments and
+annotations), `.github/aisignoff-gate.toml`, `.git-blame-ignore-revs` (and the file `[history]` names instead),
+`.github/workflows`, `.github/actions` and `CODEOWNERS`. Without `[history]` Protection doesn't apply and is green.
+It is also red when it couldn't compare, for example while the pull request still has to take the base branch in.
+
+A repository requires both checks, or only `pr-signoff / check`. Then Protection is a hint: **whoever can merge can
+also change the protected files**, and lower gate rules count for the pull request that lowers them. The third job,
+`pr-signoff / evaluate`, only computes the results: don't require it.
+
+To let maintainers, and nobody else, merge protected changes, use **two rulesets** for `main` (*Settings → Rules →
+Rulesets*), because a bypass always covers a whole ruleset:
+
+1. the ruleset that requires a pull request and `pr-signoff / check`, as it is today;
+2. a second one that has only *Require status checks to pass* with `pr-signoff / protection`, and in its *Bypass list*
+   the role *Repository admin* (or *Maintain*, or a team) with **For pull requests only**.
+
+A maintainer then merges a protected change with the bypass on the pull request page. Candidate still has to pass,
+unless the first ruleset lets them bypass it too.
+The input `allow-protected-change`, which did this by the PR author's permission, is ignored since aisignoff 0.61:
+remove it from the caller.
+
+### What Candidate checks
+
+- **Every repository:** the ticked AI declaration must be complete on its own: generation and human review, the models
+  (G1–G3) and the responsible human (the author, or `Responsible person: @login` for PRs opened by bots). It declares
+  no AI review: that is a record file in the review folder, which Candidate checks with the files. In a repository
+  without `SIGNOFF.toml`, the description is all it checks.
+- **With `SIGNOFF.toml`:** also every file, and with `[history]` every line, of the merge preview, with the gate's
+  rules as the pull request proposes them (Protection reports a change of the rules).
   With this, *File-signoff* on pull requests checks the same files again; keep it for pushes, merge queues and
   badges.
-- The repository callers don't change: the check is still `pr-signoff / check`, triggered by
-  `pull_request_target` (also on `edited`), and still sets the `ai:G*`, `human:H*` and `ai-review:A*` labels.
+- **In every repository, the PR has to contain the base branch's current tip:** when the base moved, both checks fail
+  and ask to merge or rebase it in (a review of a file that both changed is then recorded again; the other reviews
+  stay). Turn on *Require branches to be up to date before merging* so the checks run again after each sync.
+- **Labels:** when Candidate passes, the pull request gets the labels `ai:G*`, `human:H*` and `ai-review:A*`, whatever
+  Protection says. Otherwise it has none of them.
+- The repository callers don't change: the workflow is still triggered by `pull_request_target` (also on `edited`),
+  and `pr-signoff / check` keeps its name.
 
 ## Optional: file-level declarations (aisignoff)
 
@@ -209,7 +238,7 @@ PR-signoff.
 Everything works in a private repository, with three differences:
 
 - **No required checks on GitHub Free.** GitHub doesn't enforce branch protection or rulesets in a private
-  repository of an organisation on GitHub Free, so `pr-signoff / check` and `file-signoff / lint` still run and show red or green,
+  repository of an organisation on GitHub Free, so the checks of *PR-signoff* and *File-signoff* still run and show red or green,
   but can't block a merge (section 2, step 3). That needs GitHub Team, which academic organisations get free
   through GitHub Education.
 - **No GitHub Pages on GitHub Free**, so no *Zensical docs* site and no report on it; the report is still the
@@ -277,8 +306,9 @@ min-human = "H2"
 min-ai = "A1"
 ```
 
-The PR check reads the gate's rules from the **base branch**, so a pull request can't lower the bar for itself; `lint`
-of `main` never applies them to what has landed. See "The gate" in the aisignoff documentation.
+The PR check applies the rules **as the pull request proposes them**. So that a pull request can't lower the bar for
+itself unnoticed, a change of the gate file turns `pr-signoff / protection` red: require that check where it matters
+([above](#the-two-checks-and-who-may-bypass-protection)). `lint` of `main` never applies the rules to what has landed. See "The gate" in the aisignoff documentation.
 
 ## Repositories on older formats
 
@@ -294,6 +324,7 @@ the check of a pull request reads `SIGNOFF.toml` of `main`, which it can't load 
 feature branch ──(anything goes)──► PR into main
                                      │  template asks for the declaration
                                      │  "pr-signoff / check" validates it with aisignoff, sets ai:G* / human:H* / ai-review:A* labels
+                                     │  "pr-signoff / protection" reports changes of protected files
                                      ▼
                               merge commit ──► "title and description" on main, with the ticks
                                                  │
@@ -302,7 +333,7 @@ feature branch ──(anything goes)──► PR into main
 ```
 
 - The declaration is only enforced for PRs into `main`. Commits on other branches are not checked. Draft PRs are checked too, so problems show up early, but only the state at merge counts.
-- PRs opened by dependency update bots (Dependabot, and CompatHelper as `github-actions[bot]` from its branches `compathelper/*`) skip the check. Other bots, AI agents and other PRs of `github-actions[bot]` don't.
+- PRs opened by dependency update bots (Dependabot, and CompatHelper as `github-actions[bot]` from its branches `compathelper/*`) skip both checks, also when they change workflow files. Other bots, AI agents and other PRs of `github-actions[bot]` don't.
 - Commits from before the policy have no declaration and are not counted in the badges. Commits declared with the trailer lines of earlier templates still count.
 
 ## Forgejo mirrors

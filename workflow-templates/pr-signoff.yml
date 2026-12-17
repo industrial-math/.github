@@ -1,6 +1,10 @@
 name: PR-signoff
 
-# Checks the AI declaration ticked in the template of each pull request into the default branch.
+# Checks each pull request into the default branch with aisignoff, as two checks that a ruleset can require separately:
+#   pr-signoff / check        the AI declaration ticked in the template, and the files, are valid
+#   pr-signoff / protection   the pull request leaves the protected files alone (SIGNOFF.toml, the gate, the workflows)
+# Who may merge a protected change is the bypass list of the ruleset that requires "protection" (see SETUP.md); the
+# input allow-protected-change of earlier versions is ignored.
 on:
   pull_request_target:
     branches: [$default-branch]
