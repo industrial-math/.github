@@ -216,8 +216,9 @@ jobs:
               const result = JSON.parse(fs.readFileSync(`${process.env.RUNNER_TEMP}/proposal.json`, 'utf8'));
               pr = result.candidate.report.pull_request;
             } catch (e) { /* no report: no labels */ }
-            // a refused claim is in the report too: only a valid Candidate is labelled, whatever Protection says
-            const valid = process.env.CANDIDATE === '0' && pr && pr.applies;
+            // a refused claim is in the report too: only a valid Candidate is labelled, whatever Protection says.
+            // "applies" is only in the reports of older releases (0.60): where it is missing, the status alone decides
+            const valid = process.env.CANDIDATE === '0' && pr && pr.applies !== false;
             const levels = valid ? [pr['AI-Generation'], pr['Human-Review'], pr['AI-Review']] : [];
             const wanted = valid && levels.every(l => /^[GHA][0-3]$/.test(l))
               ? [`ai:${levels[0]}`, `human:${levels[1]}`, `ai-review:${levels[2]}`] : [];
