@@ -2,9 +2,9 @@
 # saves) its blame cache, so that a run only blames the commits since the last one.
 #
 # The organisation's aisignoff version is the organisation's Actions variable AISIGNOFF_VERSION: PR-signoff,
-# File-signoff, Signoff-Badges and Zensical docs pass it as "version". An action can't read variables itself, so
-# ORG_VERSION below is the fallback when "version" is empty: where the variable isn't visible, in Julia CI, and in
-# a repository's own steps that don't pass it. Raise both together, after reading the aisignoff changelog for
+# File-signoff, Signoff-Badges, Zensical docs and Julia CI pass it as "version". An action can't read variables
+# itself, so ORG_VERSION below is the fallback when "version" is empty: where the variable isn't visible, and in a
+# repository's own steps that don't pass it. Raise both together, after reading the aisignoff changelog for
 # **Breaking** changes. PR-signoff needs 0.60.0 or later.
 #
 # Also for a repository's own workflows, e.g. the Documenter docs job of a Julia package:

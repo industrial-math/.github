@@ -110,7 +110,7 @@ remove it from the caller.
 
 For repositories with results, data or papers, or with casual single-commit uploads:
 
-1. **Once for the organisation:** every workflow installs aisignoff from PyPI through `actions/setup-aisignoff`, at the **organisation's version**: the organisation's Actions variable `AISIGNOFF_VERSION` (*Organisation settings → Secrets and variables → Actions → Variables*), which PR-signoff, File-signoff, Signoff-Badges and Zensical docs read. Where it isn't visible, and in Julia CI and a repository's own steps, which don't read it, the fallback counts: `ORG_VERSION` in [`actions/setup-aisignoff/action.yml`](actions/setup-aisignoff/action.yml), now 0.61.0. Raise both together to update every repository at once, after checking the aisignoff changelog for **Breaking** changes; a repository can set the input `aisignoff-version` itself to differ. aisignoff is back on 0.x versions: the order of releases is 0.14, 1.0.0rc1 to 1.0.0rc10, 0.15.0, so 0.15.0 has everything the release candidates had, and "1.0.0rcN or later" in these docs includes 0.15.0 ([Versions](https://www.industrial-mathematics.org/aisignoff/compatibility/#versions)). Pin an exact version; a range such as `>=1.0.0rc6` doesn't include 0.15.0. The action also keeps aisignoff's [blame cache](https://www.industrial-mathematics.org/aisignoff/cache/) between runs, so that a run only blames the commits since the last one on the default branch.
+1. **Once for the organisation:** every workflow installs aisignoff from PyPI through `actions/setup-aisignoff`, at the **organisation's version**: the organisation's Actions variable `AISIGNOFF_VERSION` (*Organisation settings → Secrets and variables → Actions → Variables*), which PR-signoff, File-signoff, Signoff-Badges, Zensical docs and Julia CI read. Where it isn't visible, and in a repository's own steps that don't pass it, the fallback counts: `ORG_VERSION` in [`actions/setup-aisignoff/action.yml`](actions/setup-aisignoff/action.yml), now 0.61.0. Raise both together to update every repository at once, after checking the aisignoff changelog for **Breaking** changes; a repository can set the input `aisignoff-version` itself to differ. aisignoff is back on 0.x versions: the order of releases is 0.14, 1.0.0rc1 to 1.0.0rc10, 0.15.0, so 0.15.0 has everything the release candidates had, and "1.0.0rcN or later" in these docs includes 0.15.0 ([Versions](https://www.industrial-mathematics.org/aisignoff/compatibility/#versions)). Pin an exact version; a range such as `>=1.0.0rc6` doesn't include 0.15.0. The action also keeps aisignoff's [blame cache](https://www.industrial-mathematics.org/aisignoff/cache/) between runs, so that a run only blames the commits since the last one on the default branch.
 2. **Per repository:** add the **File-signoff** workflow (*Actions → New workflow*), and `SIGNOFF.toml`: write `@IMGAgent signoff` in an issue to have it set up, or run `aisignoff init …` and `aisignoff annotate …` yourself. It runs `aisignoff lint` on every push, PR and merge queue run, and on pushes to `main` it publishes the badges:
 
 ```markdown
@@ -181,8 +181,8 @@ and publish it with the reusable workflow *Zensical docs*:
 
 The report is a page of the Documenter docs, built by the package's CI. The reusable workflow **Julia CI**
 (`julia-ci.yml`) is that whole CI: tests on every Julia version of the matrix, coverage to Codecov, and the docs
-with the report at the fallback version `ORG_VERSION` (it doesn't read the variable `AISIGNOFF_VERSION`), so raising
-`ORG_VERSION` updates every package's report and the package's `CI.yml` never changes. Pick **Julia CI** under
+with the report at the organisation's version (the variable `AISIGNOFF_VERSION`), so raising the variable updates
+every package's report and the package's `CI.yml` never changes. Pick **Julia CI** under
 *Actions → New workflow*, or copy [`workflow-templates/julia-ci.yml`](workflow-templates/julia-ci.yml) over
 `.github/workflows/CI.yml` and replace `$default-branch` with `main`. The essential part:
 
@@ -198,8 +198,8 @@ jobs:
 ```
 
 Its other inputs: `os` (runners as JSON, default `["ubuntu-latest"]`), `coverage`, `docs`, `docs-julia-version`
-(default `"1"`), `aisignoff-report`, `aisignoff-version` (empty: `ORG_VERSION`) and `report-title` (default:
-the repository's name). The caller grants `actions: write`, `contents: write`, `statuses: write` and
+(default `"1"`), `aisignoff-report`, `aisignoff-version` (empty: the organisation's version) and `report-title`
+(default: the repository's name). The caller grants `actions: write`, `contents: write`, `statuses: write` and
 `pull-requests: read` for the docs job, as in the template. The check names become `ci / Julia 1.12 - ubuntu-latest`,
 `ci / Documentation` and so on; update the ruleset of `main` if it requires the old ones.
 
