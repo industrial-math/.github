@@ -3,6 +3,7 @@
 #   test  every Julia version of julia-versions on every runner of os: build, run the tests, upload the coverage
 #         to Codecov (with the caller's secret CODECOV_TOKEN, if it has one); with test-groups one job per test group,
 #         the group's name in the environment variable test-group-env
+#   changes  optionally decide whether a default-branch PR changes only excluded paths
 #   tests the one check that all test jobs passed (the check to require on main: its name doesn't depend on the
 #         matrix)
 #   docs  after the tests (or alongside them with docs-parallel): the aisignoff report at docs/src/assets/aisignoff.html (the page "AI Signoff Report",
@@ -34,6 +35,12 @@ on:
         description: Name of the group selector (TEST_GROUP or an uppercase name ending in _TEST_GROUP)
         type: string
         default: TEST_GROUP
+      tests-skip-paths:
+        description: >-
+          JSON array of restricted Git globs such as docs/** or **/*.md. Skip tests for default-branch PRs
+          whose merge preview changes only matching paths. Empty (the default) runs tests
+        type: string
+        default: ""
       julia-num-threads:
         description: JULIA_NUM_THREADS of the tests, e.g. "auto"; empty (the default) leaves it unset
         type: string
@@ -91,7 +98,59 @@ on:
         required: false
 
 jobs:
+  changes:
+    name: Changed files
+    # Stacked PRs always test so their checks remain safe when retargeted to the default branch.
+    if: github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch && inputs.tests-skip-paths != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      decision: ${{ steps.diff.outputs.decision }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the checked-out merge preview and its first parent (the base snapshot)
+      - id: diff
+        shell: bash
+        env:
+          PATHS: ${{ inputs.tests-skip-paths }}
+          BASE_REF: ${{ github.base_ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          MERGE_REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        run: |
+          # Git branch names are case-sensitive, but Actions expression comparisons are not.
+          if [[ -z "$DEFAULT_BRANCH" || "$BASE_REF" != "$DEFAULT_BRANCH" || "$GITHUB_REF" != "$MERGE_REF" ]]; then
+            exit 0
+          fi
+          if ! patterns=$(jq -ers '
+            def segment:
+              . != "." and . != ".." and
+              test("\\A([A-Za-z0-9._-]+\\*?|\\*[A-Za-z0-9._-]*|\\*\\*)\\z");
+            if length == 1 and (.[0] | type == "array" and length > 0 and
+                all(.[]; type == "string" and (split("/") | length > 0 and all(.[]; segment))))
+            then .[0][] | ":(top,glob)" + .
+            else error("Expected one nonempty JSON array of supported Git globs")
+            end
+          ' <<< "$PATHS"); then
+            echo "Invalid tests-skip-paths. Running tests."
+            exit 0
+          fi
+          mapfile -t includes <<< "$patterns"
+          tmp=$(mktemp -d)
+          trap 'rm -rf -- "$tmp"' EXIT
+          # With rename detection off, both the removed and the added path must match.
+          diff_args=(--name-only -z --no-renames --ignore-submodules=none HEAD^1 HEAD --)
+          if git diff "${diff_args[@]}" > "$tmp/all" &&
+             git diff "${diff_args[@]}" "${includes[@]}" > "$tmp/matched" &&
+             cmp -s "$tmp/all" "$tmp/matched"; then
+            echo "decision=skip" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
+    needs: changes
+    if: ${{ !cancelled() && !(needs.changes.result == 'success' && needs.changes.outputs.decision == 'skip') }}
     name: Julia ${{ matrix.version }} - ${{ matrix.os }}${{ inputs.test-groups != '' && format(' - {0}', matrix.group) || '' }}
     runs-on: ${{ matrix.os }}
     permissions:
@@ -190,7 +249,7 @@ jobs:
 
   tests:
     name: Tests
-    needs: test
+    needs: [test, changes]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -204,11 +263,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ needs.test.result }}
+          EXPLICIT_SKIP: ${{ needs.changes.result == 'success' && needs.changes.outputs.decision == 'skip' }}
           VERSIONS: ${{ github.event_name == 'pull_request' && inputs.julia-versions-pr != '' && inputs.julia-versions-pr || inputs.julia-versions }}
           RUNNERS: ${{ inputs.os }}
           GROUPS_JSON: ${{ inputs.test-groups || '[""]' }}
         run: |
-          if [[ "$RESULT" != success ]]; then
+          if [[ "$RESULT" != success && ( "$RESULT" != skipped || "$EXPLICIT_SKIP" != true ) ]]; then
             echo "The test matrix did not succeed ($RESULT)." >&2
             exit 1
           fi
@@ -216,7 +276,7 @@ jobs:
           endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100"
           for attempt in 1 2 3 4 5; do
             if jobs=$(timeout 30s gh api --paginate --slurp "$endpoint") &&
-               verdict=$(jq -er --argjson versions "$VERSIONS" --argjson runners "$RUNNERS" --argjson groups "$GROUPS_JSON" '
+               verdict=$(jq -er --arg result "$RESULT" --argjson versions "$VERSIONS" --argjson runners "$RUNNERS" --argjson groups "$GROUPS_JSON" '
                 [.[].jobs[]] as $jobs
                 | [$jobs[].name | select(. == "Tests" or endswith(" / Tests"))] as $gates
                 | if ($gates | length) == 0 then "retry: Tests job is not visible yet"
@@ -228,7 +288,13 @@ jobs:
                         (if $group == "" then "" else " - " + $group end)] as $expected
                     | [$jobs[] | select(.name | startswith($prefix + "Julia "))] as $legs
                     | ($legs | map(.name)) as $actual
-                    | if ($expected | length) == 0 or ($expected | unique | length) != ($expected | length)
+                    | if $result == "skipped" then
+                        if any($legs[]; .conclusion != null and .conclusion != "skipped")
+                        then "reject: a Julia leg ran despite the docs-only decision"
+                        elif any($legs[]; .conclusion == null or (.status != null and .status != "completed"))
+                        then "retry: a Julia leg is unfinished"
+                        else "pass" end
+                      elif ($expected | length) == 0 or ($expected | unique | length) != ($expected | length)
                         or ($actual | unique | length) != ($actual | length)
                         or ($actual - $expected | length) != 0
                       then "reject: invalid Julia matrix names: \($actual)"
@@ -254,8 +320,11 @@ jobs:
 
   docs:
     name: Documentation
-    if: inputs.docs && !inputs.docs-parallel
-    needs: test
+    # In sequential mode a deliberately skipped test matrix still allows the docs preview.
+    if: ${{ !cancelled() && inputs.docs && !inputs.docs-parallel &&
+      (needs.test.result == 'success' || (needs.test.result == 'skipped' &&
+        needs.changes.result == 'success' && needs.changes.outputs.decision == 'skip')) }}
+    needs: [test, changes]
     runs-on: ubuntu-latest
     permissions: &docs-permissions
       actions: write         # julia-actions/cache removes outdated caches

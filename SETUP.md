@@ -243,6 +243,15 @@ the tests, on one version only) and `coverage-pr: false` (no coverage in pull re
 
 The test check names then end in the group (`ci / Julia 1.12 - ubuntu-latest - schemes`).
 
+`tests-skip-paths` is a JSON array of git globs (for example `'["docs/**", "**/*.md"]'`). A PR to the default branch
+may skip tests when its merge preview changes only those paths. The `ci / Tests` check verifies the explicit
+skip and documentation still builds. Stacked PRs always run tests so a docs-only decision against a stack base
+cannot be reused when retargeted to the default branch. Pushes and tags always run tests. Invalid globs, malformed
+input and an unavailable diff all run tests. Each slash-separated segment uses ASCII letters, digits,
+dots, underscores and hyphens, optionally with one leading or trailing `*`. Whole segments can be
+`*` or `**`. Empty segments, `.` and `..` are rejected. Both paths of a rename must match.
+Workflow-level `paths-ignore` can leave required checks pending.
+
 Documentation waits for successful tests by default. Set `docs-parallel: true` to build independently
 as `ci / Documentation (parallel)`. On pushes to main and tags, this allows docs to deploy when tests fail.
 

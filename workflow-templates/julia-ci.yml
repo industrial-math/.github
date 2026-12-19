@@ -40,3 +40,4 @@ jobs:
     #   coverage-version: "1.12"                   # coverage on this version only
     #   coverage-pr: false                         # no coverage in pull requests
     #   docs-parallel: true                       # docs on main/tags can deploy after failed tests
+    #   tests-skip-paths: '["**/*.md", "docs/**"]' # default-branch docs-only PRs skip test jobs
