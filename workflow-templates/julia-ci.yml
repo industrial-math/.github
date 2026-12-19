@@ -33,3 +33,9 @@ jobs:
     #   xvfb: true                                 # tests and docs need a display (GLMakie)
     #   docs: false                                # no Documenter docs
     #   aisignoff-report: false                    # no AI signoff report in the docs
+    #   test-groups: '["unit", "integration"]'     # one job per test group (default: one job, the whole suite)
+    #   test-group-env: MYPACKAGE_TEST_GROUP       # the variable test/runtests.jl reads the group from
+    #   julia-num-threads: auto                    # JULIA_NUM_THREADS of the tests
+    #   julia-versions-pr: '["1.12"]'              # fewer Julia versions in pull requests
+    #   coverage-version: "1.12"                   # coverage on this version only
+    #   coverage-pr: false                         # no coverage in pull requests
