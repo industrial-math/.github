@@ -243,6 +243,9 @@ the tests, on one version only) and `coverage-pr: false` (no coverage in pull re
 
 The test check names then end in the group (`ci / Julia 1.12 - ubuntu-latest - schemes`).
 
+Documentation waits for successful tests by default. Set `docs-parallel: true` to build independently
+as `ci / Documentation (parallel)`. On pushes to main and tags, this allows docs to deploy when tests fail.
+
 The docs themselves stay in the package: a page `docs/src/aisignoff.md` with an iframe on `assets/aisignoff.html`
 (as in HyperCloudCore.jl), `"AI Signoff Report" => "aisignoff.md"` in `pages` of `docs/make.jl`, and
 `docs/src/assets/aisignoff.html` in `.gitignore`. `deploydocs` publishes it.

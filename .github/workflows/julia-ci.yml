@@ -5,7 +5,7 @@
 #         the group's name in the environment variable test-group-env
 #   tests the one check that all test jobs passed (the check to require on main: its name doesn't depend on the
 #         matrix)
-#   docs  after the tests: the aisignoff report at docs/src/assets/aisignoff.html (the page "AI Signoff Report",
+#   docs  after the tests (or alongside them with docs-parallel): the aisignoff report at docs/src/assets/aisignoff.html (the page "AI Signoff Report",
 #         docs/src/aisignoff.md; see SETUP.md, "Julia packages"), then docs/make.jl, whose deploydocs publishes
 #         the docs on pushes to main and tags
 # aisignoff's version is the organisation's (the variable AISIGNOFF_VERSION), unless the input aisignoff-version
@@ -64,6 +64,11 @@ on:
         description: Build (and on main and tags deploy) the Documenter docs in docs/
         type: boolean
         default: true
+      docs-parallel:
+        description: >-
+          Run the docs independently of the tests. On pushes to main and tags, docs can deploy even if tests fail
+        type: boolean
+        default: false
       docs-julia-version:
         description: Julia version for the docs
         type: string
@@ -249,15 +254,15 @@ jobs:
 
   docs:
     name: Documentation
-    if: inputs.docs
+    if: inputs.docs && !inputs.docs-parallel
     needs: test
     runs-on: ubuntu-latest
-    permissions:
+    permissions: &docs-permissions
       actions: write         # julia-actions/cache removes outdated caches
       contents: write        # deploydocs pushes to gh-pages
       statuses: write        # deploydocs sets the documentation status
       pull-requests: read    # deploydocs' previews of pull requests
-    steps:
+    steps: &docs-steps
       - uses: actions/checkout@v7  # zizmor: ignore[artipacked] deploydocs pushes gh-pages with these credentials
         with:
           fetch-depth: 0   # the whole history: SIGNOFF.toml declares lines from it ([history])
@@ -299,3 +304,10 @@ jobs:
             Pkg.develop(PackageSpec(path=pwd()))
             Pkg.instantiate()'
           ${PREFIX:+"$PREFIX"} julia --project=docs docs/make.jl
+
+  docs-parallel:
+    name: Documentation (parallel)
+    if: inputs.docs && inputs.docs-parallel
+    runs-on: ubuntu-latest
+    permissions: *docs-permissions
+    steps: *docs-steps

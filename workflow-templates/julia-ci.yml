@@ -39,3 +39,4 @@ jobs:
     #   julia-versions-pr: '["1.12"]'              # fewer Julia versions in pull requests
     #   coverage-version: "1.12"                   # coverage on this version only
     #   coverage-pr: false                         # no coverage in pull requests
+    #   docs-parallel: true                       # docs on main/tags can deploy after failed tests
