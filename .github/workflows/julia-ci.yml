@@ -1,8 +1,12 @@
 # Reusable workflow: CI of a Julia package, tests and Documenter docs with the AI signoff report.
 # Called from each package (see workflow-templates/julia-ci.yml).
 #   test  every Julia version of julia-versions on every runner of os: build, run the tests, upload the coverage
-#         to Codecov (with the caller's secret CODECOV_TOKEN, if it has one)
-#   docs  after the tests: the aisignoff report at docs/src/assets/aisignoff.html (the page "AI Signoff Report",
+#         to Codecov (with the caller's secret CODECOV_TOKEN, if it has one); with test-groups one job per test group,
+#         the group's name in the environment variable test-group-env
+#   changes  optionally decide whether a default-branch PR changes only excluded paths
+#   tests the one check that all test jobs passed (the check to require on main: its name doesn't depend on the
+#         matrix)
+#   docs  after the tests (or alongside them with docs-parallel): the aisignoff report at docs/src/assets/aisignoff.html (the page "AI Signoff Report",
 #         docs/src/aisignoff.md; see SETUP.md, "Julia packages"), then docs/make.jl, whose deploydocs publishes
 #         the docs on pushes to main and tags
 # aisignoff's version is the organisation's (the variable AISIGNOFF_VERSION), unless the input aisignoff-version
@@ -16,6 +20,31 @@ on:
         description: Julia versions to test, as JSON; "1" is the latest release
         type: string
         default: '["1.12", "1"]'
+      julia-versions-pr:
+        description: Julia versions to test in pull requests, as JSON; empty (the default) is julia-versions
+        type: string
+        default: ""
+      test-groups:
+        description: >-
+          Test groups, as JSON: one job per group and Julia version, with the group's name in the environment
+          variable test-group-env (the package's test/runtests.jl runs only that group). The default (empty) runs the whole suite. Group names use lowercase letters, digits, dots, underscores or
+          hyphens, and must start with a letter or digit
+        type: string
+        default: ""
+      test-group-env:
+        description: Name of the group selector (TEST_GROUP or an uppercase name ending in _TEST_GROUP)
+        type: string
+        default: TEST_GROUP
+      tests-skip-paths:
+        description: >-
+          JSON array of restricted Git globs such as docs/** or **/*.md. Skip tests for default-branch PRs
+          whose merge preview changes only matching paths. Empty (the default) runs tests
+        type: string
+        default: ""
+      julia-num-threads:
+        description: JULIA_NUM_THREADS of the tests, e.g. "auto"; empty (the default) leaves it unset
+        type: string
+        default: ""
       os:
         description: Runners to test on, as JSON
         type: string
@@ -28,10 +57,25 @@ on:
         description: Upload the coverage of the tests to Codecov
         type: boolean
         default: true
+      coverage-version:
+        description: >-
+          The one Julia version of the matrix whose tests run with coverage (the instrumentation slows them); empty
+          (the default) is every version. The other versions also test without instrumentation
+        type: string
+        default: ""
+      coverage-pr:
+        description: Coverage (instrumentation and upload) also in pull requests; false runs them without
+        type: boolean
+        default: true
       docs:
         description: Build (and on main and tags deploy) the Documenter docs in docs/
         type: boolean
         default: true
+      docs-parallel:
+        description: >-
+          Run the docs independently of the tests. On pushes to main and tags, docs can deploy even if tests fail
+        type: boolean
+        default: false
       docs-julia-version:
         description: Julia version for the docs
         type: string
@@ -54,16 +98,71 @@ on:
         required: false
 
 jobs:
+  changes:
+    name: Changed files
+    # Stacked PRs always test so their checks remain safe when retargeted to the default branch.
+    if: github.event_name == 'pull_request' && github.base_ref == github.event.repository.default_branch && inputs.tests-skip-paths != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      decision: ${{ steps.diff.outputs.decision }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the checked-out merge preview and its first parent (the base snapshot)
+      - id: diff
+        shell: bash
+        env:
+          PATHS: ${{ inputs.tests-skip-paths }}
+          BASE_REF: ${{ github.base_ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          MERGE_REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        run: |
+          # Git branch names are case-sensitive, but Actions expression comparisons are not.
+          if [[ -z "$DEFAULT_BRANCH" || "$BASE_REF" != "$DEFAULT_BRANCH" || "$GITHUB_REF" != "$MERGE_REF" ]]; then
+            exit 0
+          fi
+          if ! patterns=$(jq -ers '
+            def segment:
+              . != "." and . != ".." and
+              test("\\A([A-Za-z0-9._-]+\\*?|\\*[A-Za-z0-9._-]*|\\*\\*)\\z");
+            if length == 1 and (.[0] | type == "array" and length > 0 and
+                all(.[]; type == "string" and (split("/") | length > 0 and all(.[]; segment))))
+            then .[0][] | ":(top,glob)" + .
+            else error("Expected one nonempty JSON array of supported Git globs")
+            end
+          ' <<< "$PATHS"); then
+            echo "Invalid tests-skip-paths. Running tests."
+            exit 0
+          fi
+          mapfile -t includes <<< "$patterns"
+          tmp=$(mktemp -d)
+          trap 'rm -rf -- "$tmp"' EXIT
+          # With rename detection off, both the removed and the added path must match.
+          diff_args=(--name-only -z --no-renames --ignore-submodules=none HEAD^1 HEAD --)
+          if git diff "${diff_args[@]}" > "$tmp/all" &&
+             git diff "${diff_args[@]}" "${includes[@]}" > "$tmp/matched" &&
+             cmp -s "$tmp/all" "$tmp/matched"; then
+            echo "decision=skip" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
-    name: Julia ${{ matrix.version }} - ${{ matrix.os }}
+    needs: changes
+    if: ${{ !cancelled() && !(needs.changes.result == 'success' && needs.changes.outputs.decision == 'skip') }}
+    name: Julia ${{ matrix.version }} - ${{ matrix.os }}${{ inputs.test-groups != '' && format(' - {0}', matrix.group) || '' }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
     strategy:
       fail-fast: false
-      matrix:
-        version: ${{ fromJSON(inputs.julia-versions) }}
-        os: ${{ fromJSON(inputs.os) }}
+      # Omit the group dimension entirely for legacy callers so julia-actions/cache keeps its original key.
+      matrix: ${{ fromJSON(format('{{"version":{0},"os":{1}{2}}}',
+        github.event_name == 'pull_request' && inputs.julia-versions-pr != '' && inputs.julia-versions-pr || inputs.julia-versions,
+        inputs.os, inputs.test-groups != '' && format(',"group":{0}', inputs.test-groups) || '')) }}
+    env:
+      COVERAGE: ${{ (inputs.coverage-pr || github.event_name != 'pull_request') && (inputs.coverage-version == '' || inputs.coverage-version == matrix.version) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,33 +171,167 @@ jobs:
         if: inputs.xvfb && runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xvfb
       - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
+        id: julia
         with:
           version: ${{ matrix.version }}
       - uses: julia-actions/cache@9353db09a0f2bbbdec6f41791918c75d37391b36 # v3.5.0
+        if: inputs.test-groups == ''
+      - name: Set grouped depot cache week
+        if: inputs.test-groups != ''
+        id: cache-week
+        shell: bash
+        run: printf 'week=%s\n' "$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - name: Restore shared test depot
+        if: inputs.test-groups != ''
+        id: depot
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: &depot-paths |
+            ~/.julia/artifacts
+            ~/.julia/packages
+            ~/.julia/registries
+            ~/.julia/compiled
+            ~/.julia/scratchspaces
+            !~/.julia/artifacts/*.pid
+            !~/.julia/artifacts/*.pidfile
+            !~/.julia/compiled/v*.*/*.pid
+            !~/.julia/compiled/v*.*/*.pidfile
+            !~/.julia/compiled/v*.*/*/*.pid
+            !~/.julia/compiled/v*.*/*/*.pidfile
+            !~/.julia/packages/*/*.pid
+            !~/.julia/packages/*/*.pidfile
+            !~/.julia/registries/*/.pid
+            !~/.julia/registries/*/.pidfile
+          key: julia-groups-v1-${{ matrix.os }}-${{ runner.arch }}-${{ matrix.version }}-${{ steps.julia.outputs.julia-version }}-${{ hashFiles('Project.toml', 'JuliaProject.toml', 'Manifest*.toml', 'JuliaManifest*.toml', 'Artifacts.toml', 'test/Project.toml', 'test/JuliaProject.toml', 'test/Manifest*.toml', 'test/JuliaManifest*.toml', 'test/Artifacts.toml') }}-${{ steps.cache-week.outputs.week }}
+          restore-keys: julia-groups-v1-${{ matrix.os }}-${{ runner.arch }}-${{ matrix.version }}-${{ steps.julia.outputs.julia-version }}-${{ hashFiles('Project.toml', 'JuliaProject.toml', 'Manifest*.toml', 'JuliaManifest*.toml', 'Artifacts.toml', 'test/Project.toml', 'test/JuliaProject.toml', 'test/Manifest*.toml', 'test/JuliaManifest*.toml', 'test/Artifacts.toml') }}-
       - uses: julia-actions/julia-buildpkg@e3eb439fad4f9aba7da2667e7510e4a46ebc46e1 # v1.7.0
+      - name: Test group and threads
+        if: inputs.test-groups != '' || inputs.julia-num-threads != ''
+        shell: bash
+        env:
+          GROUP: ${{ matrix.group }}
+          GROUP_ENV: ${{ inputs.test-group-env }}
+          THREADS: ${{ inputs.julia-num-threads }}
+          GROUPED: ${{ inputs.test-groups != '' }}
+        run: |
+          if [[ "$GROUPED" == true ]] &&
+             [[ ! "$GROUP_ENV" =~ ^([A-Z][A-Z0-9_]*_)?TEST_GROUP$ ||
+                "$GROUP_ENV" == GITHUB_* || "$GROUP_ENV" == RUNNER_* ||
+                ! "$GROUP" =~ ^[a-z0-9][a-z0-9._-]*$ ]]; then
+            echo "Invalid test group or environment variable name" >&2
+            exit 1
+          fi
+          if [[ -n "$THREADS" && ! "$THREADS" =~ ^(auto|[1-9][0-9]*)(,(auto|[1-9][0-9]*))?$ ]]; then
+            echo "Invalid JULIA_NUM_THREADS value" >&2
+            exit 1
+          fi
+          if [[ "$GROUPED" == true ]]; then printf '%s=%s\n' "$GROUP_ENV" "$GROUP" >> "$GITHUB_ENV"; fi
+          if [[ -n "$THREADS" ]]; then printf 'JULIA_NUM_THREADS=%s\n' "$THREADS" >> "$GITHUB_ENV"; fi
       - uses: julia-actions/julia-runtest@e89ac6c957d7c4d7e0cb3162f12d8290a008f9d1 # v1.13.0
         with:
           prefix: ${{ inputs.xvfb && runner.os == 'Linux' && 'xvfb-run' || '' }}
+          coverage: ${{ env.COVERAGE }}
+      # Every leg resolves the full test sandbox. Only the first group can save its depot after successful tests.
+      - name: Save shared test depot
+        if: inputs.test-groups != '' && matrix.group == fromJSON(inputs.test-groups)[0] && steps.depot.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: *depot-paths
+          key: ${{ steps.depot.outputs.cache-primary-key }}
       - uses: julia-actions/julia-processcoverage@03114f09f119417c3242a9fb6e0b722676aedf38 # v1.2.2
-        if: inputs.coverage
+        if: inputs.coverage && env.COVERAGE == 'true'
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        if: inputs.coverage
+        if: inputs.coverage && env.COVERAGE == 'true'
         with:
           files: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
-  docs:
-    name: Documentation
-    if: inputs.docs
-    needs: test
+  tests:
+    name: Tests
+    needs: [test, changes]
+    if: always()
     runs-on: ubuntu-latest
     permissions:
+      actions: read
+    steps:
+      - name: Reject a cancelled workflow
+        if: cancelled()
+        run: exit 1
+      - name: Verify the test matrix
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.test.result }}
+          EXPLICIT_SKIP: ${{ needs.changes.result == 'success' && needs.changes.outputs.decision == 'skip' }}
+          VERSIONS: ${{ github.event_name == 'pull_request' && inputs.julia-versions-pr != '' && inputs.julia-versions-pr || inputs.julia-versions }}
+          RUNNERS: ${{ inputs.os }}
+          GROUPS_JSON: ${{ inputs.test-groups || '[""]' }}
+        run: |
+          if [[ "$RESULT" != success && ( "$RESULT" != skipped || "$EXPLICIT_SKIP" != true ) ]]; then
+            echo "The test matrix did not succeed ($RESULT)." >&2
+            exit 1
+          fi
+          # Only jobs from this attempt count. A partial rerun may omit successful legs.
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100"
+          for attempt in 1 2 3 4 5; do
+            if jobs=$(timeout 30s gh api --paginate --slurp "$endpoint") &&
+               verdict=$(jq -er --arg result "$RESULT" --argjson versions "$VERSIONS" --argjson runners "$RUNNERS" --argjson groups "$GROUPS_JSON" '
+                [.[].jobs[]] as $jobs
+                | [$jobs[].name | select(. == "Tests" or endswith(" / Tests"))] as $gates
+                | if ($gates | length) == 0 then "retry: Tests job is not visible yet"
+                  elif ($gates | length) > 1 then "reject: multiple Tests jobs in this workflow run"
+                  else
+                    ($gates[0] | rtrimstr("Tests")) as $prefix
+                    | [$versions[] as $version | $runners[] as $runner | $groups[] as $group |
+                        $prefix + "Julia " + ($version | tostring) + " - " + $runner +
+                        (if $group == "" then "" else " - " + $group end)] as $expected
+                    | [$jobs[] | select(.name | startswith($prefix + "Julia "))] as $legs
+                    | ($legs | map(.name)) as $actual
+                    | if $result == "skipped" then
+                        if any($legs[]; .conclusion != null and .conclusion != "skipped")
+                        then "reject: a Julia leg ran despite the docs-only decision"
+                        elif any($legs[]; .conclusion == null or (.status != null and .status != "completed"))
+                        then "retry: a Julia leg is unfinished"
+                        else "pass" end
+                      elif ($expected | length) == 0 or ($expected | unique | length) != ($expected | length)
+                        or ($actual | unique | length) != ($actual | length)
+                        or ($actual - $expected | length) != 0
+                      then "reject: invalid Julia matrix names: \($actual)"
+                      elif any($legs[]; .conclusion != null and .conclusion != "success")
+                      then "reject: unsuccessful Julia legs: \($legs | map({name, conclusion}))"
+                      elif ($expected - $actual | length) != 0 or any($legs[]; .conclusion == null or (.status != null and .status != "completed"))
+                      then "retry: missing or unfinished Julia legs: \($legs | map({name, conclusion}))"
+                      else "pass" end
+                  end
+              ' <<< "$jobs"); then
+              case "$verdict" in
+                pass) exit 0 ;;
+                reject:*) echo "$verdict" >&2; exit 1 ;;
+                *) echo "$verdict" >&2 ;;
+              esac
+            else
+              echo "Jobs API lookup or response parsing failed (attempt $attempt of 5)." >&2
+            fi
+            if [[ "$attempt" != 5 ]]; then sleep "$((attempt * 5))"; fi
+          done
+          echo "Could not verify the Julia matrix. Re-run all jobs." >&2
+          exit 1
+
+  docs:
+    name: Documentation
+    # In sequential mode a deliberately skipped test matrix still allows the docs preview.
+    if: ${{ !cancelled() && inputs.docs && !inputs.docs-parallel &&
+      (needs.test.result == 'success' || (needs.test.result == 'skipped' &&
+        needs.changes.result == 'success' && needs.changes.outputs.decision == 'skip')) }}
+    needs: [test, changes]
+    runs-on: ubuntu-latest
+    permissions: &docs-permissions
       actions: write         # julia-actions/cache removes outdated caches
       contents: write        # deploydocs pushes to gh-pages
       statuses: write        # deploydocs sets the documentation status
       pull-requests: read    # deploydocs' previews of pull requests
-    steps:
+    steps: &docs-steps
       - uses: actions/checkout@v7  # zizmor: ignore[artipacked] deploydocs pushes gh-pages with these credentials
         with:
           fetch-depth: 0   # the whole history: SIGNOFF.toml declares lines from it ([history])
@@ -140,3 +373,10 @@ jobs:
             Pkg.develop(PackageSpec(path=pwd()))
             Pkg.instantiate()'
           ${PREFIX:+"$PREFIX"} julia --project=docs docs/make.jl
+
+  docs-parallel:
+    name: Documentation (parallel)
+    if: inputs.docs && inputs.docs-parallel
+    runs-on: ubuntu-latest
+    permissions: *docs-permissions
+    steps: *docs-steps

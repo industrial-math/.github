@@ -201,7 +201,59 @@ Its other inputs: `os` (runners as JSON, default `["ubuntu-latest"]`), `coverage
 (default `"1"`), `aisignoff-report`, `aisignoff-version` (empty: the organisation's version) and `report-title`
 (default: the repository's name). The caller grants `actions: write`, `contents: write`, `statuses: write` and
 `pull-requests: read` for the docs job, as in the template. The check names become `ci / Julia 1.12 - ubuntu-latest`,
-`ci / Documentation` and so on; update the ruleset of `main` if it requires the old ones.
+`ci / Documentation`, `ci / Tests` and so on; update the ruleset of `main` if it requires the old ones. Require
+**`ci / Tests`**: it passes when every test job passed, so its name stays the same whatever the matrix is (the
+versions of a pull request, the test groups). The job uses the caller's `actions: read` permission (or higher)
+to verify each expected test leg. It retries API errors and missing or unfinished legs up to five times.
+A partial rerun missing successful legs from the current attempt fails by design. Re-run all jobs.
+Keep one `Tests` job per caller workflow.
+
+**HyperCloud grouped CI rollout**
+
+1. Merge HyperCloudCore.jl #125 and HyperCloud.jl #103 under the existing rules. The grouped callers fail
+   with “is not a test group” until their corresponding test dispatcher is on main.
+2. Land org CI patches 1–3. Obtain a successful ungrouped `ci / Tests` run with the existing caller in
+   each package. Re-run all jobs on every remaining open PR. Partial reruns reuse the original reusable
+   workflow SHA.
+3. In each package's main ruleset, replace the two required Julia matrix checks with `ci / Tests` from
+   GitHub Actions (integration ID `15368`). Keep all signoff requirements.
+4. Land the grouped package callers (patches 4 and 5).
+
+A long test suite can run as **one job per test group**: `test-groups` (a JSON list of names) is a matrix dimension,
+and each job sets the environment variable named by `test-group-env` to its group, which the package's
+`test/runtests.jl` reads to run only that group (HyperCloudCore.jl: `HYPERCLOUDCORE_TEST_GROUP`). The wall time is
+then the longest group plus the setup of a job instead of the whole suite; the union of the groups must be the
+whole suite (a group missing from the list doesn't run). The groups of a Julia version share one depot cache.
+Only the first group can populate it after its tests pass, and the other groups only restore it. Put the group
+that loads the most dependencies first. The exact cache key rotates each UTC ISO week and can restore the
+latest archive with the same runner, architecture, Julia versions and dependency file hash. The weekly exact
+miss lets the writer save the depot after dependency resolution and precompilation, even when project files
+are unchanged. If no compatible archive is available, the jobs start cold. Ungrouped jobs retain the original
+Julia cache. Grouped callers can also set `julia-num-threads` (`JULIA_NUM_THREADS` of the tests, e.g. `"auto"`), `julia-versions-pr` (fewer versions in
+pull requests, all of them on pushes to `main` and tags), `coverage-version` (coverage, whose instrumentation slows
+the tests, on one version only) and `coverage-pr: false` (no coverage in pull requests):
+
+```yaml
+    with:
+      test-groups: '["schemes", "blocks", "blocks-2", "walls", "core", "pipeline", "backends-a", "backends-b"]'
+      test-group-env: HYPERCLOUDCORE_TEST_GROUP
+      julia-versions-pr: '["1.12"]'
+      coverage-version: "1.12"
+```
+
+The test check names then end in the group (`ci / Julia 1.12 - ubuntu-latest - schemes`).
+
+`tests-skip-paths` is a JSON array of git globs (for example `'["docs/**", "**/*.md"]'`). A PR to the default branch
+may skip tests when its merge preview changes only those paths. The `ci / Tests` check verifies the explicit
+skip and documentation still builds. Stacked PRs always run tests so a docs-only decision against a stack base
+cannot be reused when retargeted to the default branch. Pushes and tags always run tests. Invalid globs, malformed
+input and an unavailable diff all run tests. Each slash-separated segment uses ASCII letters, digits,
+dots, underscores and hyphens, optionally with one leading or trailing `*`. Whole segments can be
+`*` or `**`. Empty segments, `.` and `..` are rejected. Both paths of a rename must match.
+Workflow-level `paths-ignore` can leave required checks pending.
+
+Documentation waits for successful tests by default. Set `docs-parallel: true` to build independently
+as `ci / Documentation (parallel)`. On pushes to main and tags, this allows docs to deploy when tests fail.
 
 The docs themselves stay in the package: a page `docs/src/aisignoff.md` with an iframe on `assets/aisignoff.html`
 (as in HyperCloudCore.jl), `"AI Signoff Report" => "aisignoff.md"` in `pages` of `docs/make.jl`, and
