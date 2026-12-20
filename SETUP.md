@@ -14,6 +14,7 @@ This repository (`industrial-math/.github`) holds everything that applies to the
 | `.github/ISSUE_TEMPLATE/signoff-request.yml` | The issue form *Signoff: declare or attest files*, which IMGAgent turns into a `SIGNOFF.toml` pull request |
 | `.github/workflows/zensical-docs.yml` | Reusable workflow *Zensical docs*: builds `docs/` with Zensical, adds the signoff report, and publishes it on GitHub Pages (see [below](#documentation-sites-zensical)) |
 | `.github/workflows/reuse.yml`, `citation.yml`, `links.yml` | Reusable workflows *REUSE*, *Citation* and *Links* (see [Other checks](#other-checks)) |
+| `workflow-templates/pypi-publish.yml` | Template *Publish to PyPI*: builds, tests and publishes a Python package by Trusted Publishing; a whole workflow, not a reusable one (see [below](#python-packages-pypi)) |
 | `actions/setup-aisignoff/` | Installs aisignoff at the **organisation's version** (the variable `AISIGNOFF_VERSION`; its fallback is set there) and keeps its blame cache; used by every workflow above, and by a repository's own steps |
 | `actions/publish-badges/` | Commits badge files to a repository's `badges` branch (File-signoff, Signoff-Badges) |
 | `.github/workflows/pr-signoff-check.yml`, `file-signoff-check.yml`, `reuse-check.yml`, `SIGNOFF.toml` | This repository's own checks, with the reusable workflows above |
@@ -271,6 +272,49 @@ A package with its own CI adds the report before `make.jl` in its docs job, afte
     SINCE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
   run: aisignoff report --html docs/src/assets/aisignoff.html --title "<Package>.jl" --with-source ${SINCE:+--since "$SINCE"}
 ```
+
+## Python packages (PyPI)
+
+Python packages are published to PyPI from a GitHub release, with
+[Trusted Publishing](https://docs.pypi.org/trusted-publishers/): no API token is stored anywhere. PyPI trusts one
+workflow file of one repository, and it can't be a reusable workflow
+([pypi/warehouse#11096](https://github.com/pypi/warehouse/issues/11096)). So the template
+[`workflow-templates/pypi-publish.yml`](workflow-templates/pypi-publish.yml) is the whole workflow, copied into the
+package: a change here reaches a package only when it copies the template again (a `.github/dependabot.yml` with
+`github-actions` keeps its pinned action versions current, see [Other checks](#other-checks)). It uses
+`astral-sh/setup-uv` and `pypa/gh-action-pypi-publish`, which *Actions → General* of the organisation must allow.
+
+1. **Add the workflow:** *Actions → New workflow* → **Publish to PyPI**, saved as `.github/workflows/publish.yml`
+   (or copy the template there). PyPI checks the file name: a file with another name must be named so on PyPI too.
+2. **PyPI side:** on pypi.org, *Your projects → the project → Publishing → Add a new publisher → GitHub*: owner
+   `industrial-math`, the repository's name, workflow `publish.yml`, environment `pypi`. A package that isn't on
+   PyPI yet gets a *pending publisher* (*Your account → Publishing*), which also names the PyPI project and creates
+   it on the first upload.
+3. **GitHub side:** *Settings → Environments → New environment* `pypi`. Optionally add required reviewers (every
+   upload then waits for an approval) and limit its deployment tags to `v*`.
+4. **Optional TestPyPI:** the same publisher on test.pypi.org with the environment `testpypi`, and a GitHub
+   environment `testpypi`. *Actions → Publish to PyPI → Run workflow* with **testpypi** ticked uploads the build
+   there; a manual run without it only builds and tests.
+
+The package needs a **static version** (`version = "X.Y.Z"` in `[project]` of `pyproject.toml`; a dynamic one, from
+hatch-vcs or setuptools-scm, needs the version step adapted), a committed **`uv.lock`** and **pytest** in its dev
+dependencies (`uv add --dev pytest`); a package with other tests adapts the *Test* step.
+
+**A release:** raise `version` in `pyproject.toml` in a pull request and merge it, then publish a GitHub release
+with the tag `vX.Y.Z` of exactly that version (*Releases → Draft a new release*, or
+`gh release create vX.Y.Z --generate-notes`). The workflow then
+
+- checks that the tag is `v` + the version in `pyproject.toml`, and fails otherwise,
+- runs `uv sync --locked` (a `uv.lock` that doesn't match `pyproject.toml` fails) and `uv run --locked pytest -q`,
+- builds the sdist and the wheel with `uv build --no-sources`, checks them with `twine check --strict` and that
+  every file carries the version,
+- uploads them as the artifact `dist`, and a separate job `publish` in the environment `pypi` (with the TestPyPI job the
+  only one with `id-token: write`) uploads that artifact to PyPI with `pypa/gh-action-pypi-publish`, which adds attestations.
+
+**First release checklist:** publisher (or pending publisher) on PyPI with the right file name and environment;
+environment `pypi` on GitHub; `uv.lock` committed and the tests green; `name`, `version`, `readme`, `license` and
+`requires-python` in `pyproject.toml`; optionally a dry run to TestPyPI first. A version on PyPI can't be uploaded
+again, even after deleting it: a failed or wrong release gets a new version.
 
 ## Other checks
 
