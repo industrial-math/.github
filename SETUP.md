@@ -305,22 +305,25 @@ Actions minutes of private repositories are limited (public ones are free). A se
 
 Every reusable workflow (PR-signoff, File-signoff, Signoff-Badges, Zensical docs, REUSE, Citation, Links) has
 the input **`runs-on`**: the runner for its jobs, `ubuntu-latest` by default. The organisation's runner has the
-label **`private-runner`**, because that is the only kind of repository it is for:
+label **`private-runner`**, because that is the only kind of repository it is for. Workflows ask for it through
+the organisation variable **`PRIVATE_RUNNER`** (value `private-runner`), which is visible only to the private
+repositories selected for it:
 
 ```yaml
 jobs:
   file-signoff:
     uses: industrial-math/.github/.github/workflows/file-signoff.yml@main
     with:
-      runs-on: private-runner                         # one label
-      # runs-on: '["self-hosted", "linux"]'           # several labels, all of which the runner must have
+      runs-on: ${{ vars.PRIVATE_RUNNER }}             # the organisation variable; unset: ubuntu-latest
+      # runs-on: ${{ vars.PRIVATE_RUNNER_LARGE }}     # a large runner: '["private-runner", "large"]'
+      # runs-on: private-runner                       # one label, without the fallback
       # runs-on: '{"group": "private-runner"}'        # any runner of a runner group
-      # runs-on: ${{ vars.SIGNOFF_RUNNER }}           # a repository or organisation variable; unset: ubuntu-latest
 ```
 
-An empty value is `ubuntu-latest`, so `${{ vars.SIGNOFF_RUNNER }}` lets one variable move all of a
-repository's checks (or, as an organisation variable for selected repositories, many repositories') without
-touching the workflows. The check names don't change.
+An empty value is `ubuntu-latest`, so with `${{ vars.PRIVATE_RUNNER }}` the same workflow runs on the
+organisation's runner in the repositories selected for the variable and on GitHub's runners everywhere else,
+public repositories included. Moving a repository on or off the runner is a settings change, not a commit, and
+the check names don't change. A repository variable of the same name overrides the organisation's.
 
 **The runner** is set up in
 [industrial-math/private-runner](https://github.com/industrial-math/private-runner)

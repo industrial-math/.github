@@ -28,4 +28,4 @@ jobs:
     #   deploy: false               # only build, e.g. while the site isn't ready to publish
     #   signoff-report: false       # no aisignoff report at <site>/signoff/ (only with SIGNOFF.toml)
     #   signoff-report-path: ai     # the report at <site>/ai/ instead
-    #   runs-on: private-runner          # a self-hosted runner (private repositories, see SETUP.md)
+    #   runs-on: ${{ vars.PRIVATE_RUNNER }}   # the organisation's self-hosted runner (private repositories, see SETUP.md); unset: ubuntu-latest

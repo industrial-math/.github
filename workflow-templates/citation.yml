@@ -16,4 +16,4 @@ jobs:
   citation:
     uses: industrial-math/.github/.github/workflows/citation.yml@main
     # with:
-    #   runs-on: private-runner   # a self-hosted runner (private repositories, see SETUP.md)
+    #   runs-on: ${{ vars.PRIVATE_RUNNER }}   # the organisation's self-hosted runner (private repositories, see SETUP.md); unset: ubuntu-latest

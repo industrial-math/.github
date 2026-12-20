@@ -169,7 +169,14 @@ jobs:
           persist-credentials: false
       - name: Install Xvfb
         if: inputs.xvfb && runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb
+        # A self-hosted runner without sudo (the organisation's private-runner) needs xvfb-run in its image.
+        run: |
+          if command -v xvfb-run > /dev/null; then exit 0; fi
+          if ! sudo -n true 2> /dev/null; then
+            echo "::error::xvfb: true needs xvfb-run on the runner, and this runner has neither xvfb-run nor sudo. Use a GitHub-hosted runner (os: '[\"ubuntu-latest\"]') or add xvfb to the runner's image."
+            exit 1
+          fi
+          sudo apt-get update && sudo apt-get install -y xvfb
       - uses: julia-actions/setup-julia@da908477b5db94c10ffce8cfea9f2b3b9d5db687 # v3.0.3
         id: julia
         with:
