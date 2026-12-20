@@ -1,0 +1,6 @@
+{
+  "name": "Publish to PyPI",
+  "description": "Builds and tests a Python package with uv and publishes it to PyPI by Trusted Publishing (no token) when a release vX.Y.Z is published; the tag must match the version in pyproject.toml.",
+  "iconName": "octicon package",
+  "filePatterns": ["pyproject.toml$"]
+}
